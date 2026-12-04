@@ -138,7 +138,7 @@ async function sendNewsletterConfirmation(email: string, token: string) {
   unsubscribeUrl.hash = new URLSearchParams({ token }).toString();
   return sendGmail({
     to: email, subject: 'Votre inscription à la newsletter Laroche Construction',
-    text: `Merci de vous être inscrit(e) à la newsletter de Laroche Construction.\n\nPour vous désinscrire à tout moment, ouvrez ce lien et confirmez votre choix :\n${unsubscribeUrl.toString()}\n\nSi vous n’êtes pas à l’origine de cette inscription, vous pouvez vous désinscrire avec ce même lien.`,
+    text: `Merci de vous être inscrit(e) à la newsletter de Laroche Construction.\n\nCliquez ici pour vous désinscrire de la newsletter Laroche Construction :\n${unsubscribeUrl.toString()}\n\nSur la page qui s’ouvre, saisissez l’adresse email utilisée pour l’inscription et confirmez votre choix. Si vous n’êtes pas à l’origine de cette inscription, vous pouvez utiliser ce même lien.`,
   });
 }
 
@@ -160,17 +160,31 @@ async function subscribeNewsletter(request: NextRequest) {
 async function unsubscribeNewsletter(request: NextRequest) {
   const body = await readJsonLimited(request, 4_000);
   if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
-  const parsed = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(body.data);
-  if (!parsed.success) return errorJson('Lien de désinscription invalide.', 400);
+  const parsed = z.object({
+    email: emailSchema,
+    confirmed: z.literal(true),
+    token: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/).optional(),
+  }).strict().safeParse(body.data);
+  if (!parsed.success) return errorJson('Saisissez une adresse email valide et confirmez votre désinscription.', 400);
   const limited = await rateLimited(request, 'newsletter-unsubscribe', 10, 3600);
   if (limited) return limited;
-  const tokenHash = createHash('sha256').update(parsed.data.token).digest('hex');
-  const { data, error } = await getSupabaseAdmin().from('newsletter_subscribers')
+  const db = getSupabaseAdmin();
+  let query = db.from('newsletter_subscribers')
     .update({ status: 'unsubscribed', unsubscribe_token_hash: null })
-    .eq('unsubscribe_token_hash', tokenHash).eq('status', 'active').select('id').maybeSingle();
+    .eq('email', parsed.data.email).eq('status', 'active');
+  if (parsed.data.token) {
+    const tokenHash = createHash('sha256').update(parsed.data.token).digest('hex');
+    query = query.eq('unsubscribe_token_hash', tokenHash);
+  }
+  const { data, error } = await query.select('id').maybeSingle();
   if (error) return errorJson('La désinscription est temporairement indisponible.', 503);
-  if (!data) return errorJson('Ce lien est invalide, expiré ou déjà utilisé.', 404);
-  return json({ ok: true });
+  if (data) return json({ ok: true, status: 'unsubscribed', message: 'Votre adresse a été désinscrite de la newsletter.' });
+  const { data: existing, error: lookupError } = await db.from('newsletter_subscribers')
+    .select('status').eq('email', parsed.data.email).maybeSingle();
+  if (lookupError) return errorJson('La désinscription est temporairement indisponible.', 503);
+  if (!existing) return errorJson('Cette adresse email n’est pas enregistrée dans notre liste newsletter.', 404);
+  if (existing.status === 'unsubscribed') return json({ ok: true, status: 'already_unsubscribed', message: 'Cette adresse est déjà désinscrite de la newsletter.' });
+  return errorJson('Le lien de désinscription ne correspond pas à cette adresse email.', 404);
 }
 
 function leadMessage(contact: z.infer<typeof leadSchema>['contact'], quiz: Record<string, string>, estimate: { display?: string }) {

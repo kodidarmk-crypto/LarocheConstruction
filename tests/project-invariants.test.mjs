@@ -129,6 +129,40 @@ test('les tables privées Supabase restent isolées par RLS et ne sont pas lisib
   assert.doesNotMatch(schema, /create policy[^;]+on storage\.objects[^;]+bucket_id = 'plans-private'[^;]+to anon/i);
 });
 
+test('la désinscription demande email et confirmation, et la politique y renvoie', async () => {
+  const [page, script, handlers, privacy] = await Promise.all([
+    source('page/newsletter-unsubscribe.html'),
+    source('JS/newsletter-unsubscribe.js'),
+    source('lib/server/public-handlers.ts'),
+    source('page/politique-confidentialite.html'),
+  ]);
+  assert.match(page, /name="email" type="email"[^>]*required/);
+  assert.match(page, /name="confirmed" type="checkbox" required/);
+  assert.match(script, /email: String\(form\.elements\.email\.value/);
+  assert.match(script, /confirmed: form\.elements\.confirmed\.checked/);
+  assert.match(script, /if \(token\) payload\.token = token/);
+  assert.match(handlers, /email: emailSchema,[\s\S]*?confirmed: z\.literal\(true\)/);
+  assert.match(handlers, /status: 'unsubscribed', unsubscribe_token_hash: null/);
+  assert.match(handlers, /Cette adresse email n’est pas enregistrée dans notre liste newsletter/);
+  assert.match(handlers, /segments\[0\] === 'newsletter' && segments\[1\] === 'unsubscribe'/);
+  assert.match(handlers, /Cliquez ici pour vous désinscrire de la newsletter Laroche Construction/);
+  assert.match(privacy, /href="newsletter-unsubscribe\.html"/);
+});
+
+test('les abonnements newsletter requièrent un consentement explicite depuis les formulaires', async () => {
+  const [handlers, projectForm, plansForm] = await Promise.all([
+    source('lib/server/public-handlers.ts'),
+    source('JS/project.js'),
+    source('JS/plans.js'),
+  ]);
+  assert.match(handlers, /consent: z\.literal\(true\)/);
+  assert.match(handlers, /newsletterSchema\.safeParse\(body\.data\)/);
+  assert.match(handlers, /if \(newsletter_consent\)/);
+  assert.match(projectForm, /newsletter_consent: newsletterConsent\.checked/);
+  assert.match(plansForm, /const newsletterConsent = document\.querySelector\('#plan-newsletter-consent'\)\.checked/);
+  assert.match(plansForm, /source: 'plan-order', consent: true/);
+});
+
 test('les headers de navigateur réduisent les risques XSS et d’intégration involontaire', async () => {
   const config = await source('next.config.ts');
   assert.match(config, /X-Content-Type-Options/);

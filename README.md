@@ -82,6 +82,8 @@ Connectez-vous à Supabase Studio et rejouez la seconde requête ci-dessus avec 
 
 Configurez des valeurs séparées pour local, preview et production. Ne copiez pas les clés locales vers Vercel.
 
+Les formulaires de projet et de commande n’inscrivent une adresse à la newsletter qu’après un consentement explicite. La confirmation par email est envoyée si Gmail est configuré. Le formulaire `/page/newsletter-unsubscribe.html` demande l’adresse et une case de confirmation; les liens email conservent aussi un jeton individuel. La politique de confidentialité renvoie à ce formulaire. Le mode sans jeton, demandé pour le lien public de la politique, peut désinscrire une adresse saisie par un tiers; la route est limitée en fréquence. Aucun envoi groupé d’actualités n’est encore implémenté.
+
 Le backend impose le bucket privé `plans-private`, le bucket média public `site-media`, le pays de paiement `CM` et la devise `XAF`; ces paramètres de sécurité et de catalogue ne sont pas modifiables au moyen de variables d’environnement.
 
 ## 4. Supabase cloud

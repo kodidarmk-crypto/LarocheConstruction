@@ -1,6 +1,6 @@
 # Revue sécurité — Laroche Construction
 
-**Date :** 4 décembre 2026
+**Date :** 5 décembre 2026
 **Périmètre :** projet Next.js remis par le propriétaire, routes API, scripts du navigateur, migrations Supabase, dépendances et contrôles SQL sur le projet Supabase `irvpphhsljmhajxoasob`. Cette revue n’est ni un test d’intrusion complet ni une certification.
 
 ## Résultats locaux
@@ -18,6 +18,12 @@ Derniers résultats enregistrés pour la version locale :
 - Smoke test HTTP local : `/api/health` répond; un `POST /api/plan-orders` sans en-tête `Origin` est rejeté en `403`; les en-têtes `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` et `Content-Security-Policy` sont présents.
 
 Aucun fichier `.env.local` contenant des identifiants réels n’était présent dans l’archive. Aucun secret n’a été ajouté au dépôt ou au ZIP.
+
+## Newsletter : inscription et désinscription
+
+Les formulaires projet et commande transmettent l’inscription seulement après consentement explicite; l’API refuse les inscriptions sans `consent: true`, applique une limite de fréquence et conserve la source, l’horodatage et la version du consentement. L’email de confirmation inclut un lien porteur d’un jeton individuel. La nouvelle page demande l’adresse et une case obligatoire; lorsqu’un jeton est fourni, l’API vérifie qu’il correspond à cette adresse et le neutralise après usage.
+
+Le lien générique de la politique de confidentialité suit aussi le parcours email + case de confirmation, sans jeton. Ce mode correspond à la demande du propriétaire, mais une personne connaissant l’adresse d’un abonné peut provoquer sa désinscription et la réponse distingue une adresse absente; une limite de fréquence réduit les tentatives sans éliminer ce risque. Les messages nécessaires aux commandes et demandes de projet ne sont pas désinscrits. Aucun envoi groupé de campagnes n’est actuellement présent, et aucun email réel ni appel HTTP avec compte client n’a été testé.
 
 ## Supabase après durcissement
 

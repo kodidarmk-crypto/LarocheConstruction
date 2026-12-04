@@ -22,12 +22,19 @@
       <p>Vous pouvez arrêter les emails d’actualités de Laroche Construction à tout moment.</p>
     </section>
     <article class="legal-content">
+      <p>Pour vous désinscrire, saisissez l’adresse email inscrite à la newsletter et confirmez votre choix ci-dessous.</p>
       <form id="newsletter-unsubscribe-form" class="admin-form">
-        <p>Confirmez votre désinscription. Elle ne modifie pas les messages liés à une demande de devis ou à une commande.</p>
+        <label for="newsletter-unsubscribe-email">Adresse email utilisée pour l’inscription</label>
+        <input id="newsletter-unsubscribe-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label class="unsubscribe-confirm" for="newsletter-unsubscribe-confirm">
+          <input id="newsletter-unsubscribe-confirm" name="confirmed" type="checkbox" required>
+          <span>Êtes-vous sûre de vouloir désinscrire cette adresse de la newsletter ?</span>
+        </label>
         <button class="button button-gold" type="submit">Me désinscrire</button>
-        <p id="newsletter-unsubscribe-status" role="status" aria-live="polite"></p>
+        <p id="newsletter-unsubscribe-status" class="admin-status" role="status" aria-live="polite"></p>
       </form>
-      <p>Si le lien ne fonctionne pas, contactez <a href="mailto:larocheconstruction19@gmail.com">larocheconstruction19@gmail.com</a>.</p>
+      <p>La désinscription concerne les emails de newsletter; les messages nécessaires à une demande de devis ou à une commande ne sont pas concernés.</p>
+      <p>Si le formulaire ne fonctionne pas, contactez <a href="mailto:larocheconstruction19@gmail.com">larocheconstruction19@gmail.com</a>.</p>
     </article>
   </main>
   <script src="../JS/newsletter-unsubscribe.js" defer></script>

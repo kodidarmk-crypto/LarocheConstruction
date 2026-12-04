@@ -5,28 +5,39 @@
 
   const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
   if (window.location.hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
-    status.textContent = 'Ce lien de désinscription est invalide ou incomplet. Utilisez le lien reçu par email ou contactez-nous.';
-    form.querySelector('button[type="submit"]').disabled = true;
-    return;
-  }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+
     const button = form.querySelector('button[type="submit"]');
+    const payload = {
+      email: String(form.elements.email.value || '').trim(),
+      confirmed: form.elements.confirmed.checked,
+    };
+    if (token) payload.token = token;
+
     button.disabled = true;
+    status.className = 'admin-status';
     status.textContent = 'Enregistrement de votre choix…';
     try {
       const response = await fetch('/api/newsletter/unsubscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify(payload),
         cache: 'no-store',
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || 'La désinscription n’a pas pu être enregistrée.');
-      status.textContent = 'Votre désinscription est enregistrée. Vous ne recevrez plus les emails de newsletter.';
+      status.className = 'admin-status is-success';
+      status.textContent = result.message || 'Votre désinscription est enregistrée.';
+      form.elements.email.readOnly = true;
+      form.elements.confirmed.disabled = true;
     } catch (error) {
+      status.className = 'admin-status is-error';
       status.textContent = error instanceof Error ? error.message : 'La désinscription n’a pas pu être enregistrée. Réessayez ou contactez-nous.';
       button.disabled = false;
     }
