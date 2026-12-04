@@ -1,642 +1,188 @@
 <!doctype html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex,nofollow" />
-    <meta name="referrer" content="same-origin" />
-    <title>Administration | Laroche Construction</title>
-    <link rel="stylesheet" href="../Style/style.css" />
-  </head>
-  <body class="admin-page">
-    <section
-      class="admin-login"
-      id="admin-login"
-      aria-labelledby="admin-login-title"
-    >
-      <div class="admin-login-card">
-        <a class="brand" href="../index.html"
-          ><img
-            src="../image/Screenshot_20260904_142806_Drive.jpg"
-            alt="Laroche Construction"
-          /><span>LAROCHE<br /><b>CONSTRUCTION</b></span></a
-        >
-        <p class="eyebrow">ESPACE PRIVÉ</p>
-        <h1 id="admin-login-title">Connexion administrateur.</h1>
-        <p>Compte Supabase autorisé, mot de passe et PIN à six chiffres.</p>
-        <form id="admin-login-form" novalidate>
-          <label for="admin-email">Email administrateur</label
-          ><input
-            id="admin-email"
-            name="email"
-            type="email"
-            autocomplete="username"
-            required
-          />
-          <label for="admin-password">Mot de passe</label
-          ><input
-            id="admin-password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            required
-          />
-          <label for="admin-pin">Code PIN</label
-          ><input
-            id="admin-pin"
-            name="pin"
-            type="password"
-            inputmode="numeric"
-            pattern="[0-9]{6}"
-            minlength="6"
-            maxlength="6"
-            autocomplete="one-time-code"
-            required
-          />
-          <button class="button button-gold" type="submit">
-            Se connecter <span>↗</span>
-          </button>
-          <p
-            class="admin-login-status"
-            id="admin-login-status"
-            role="alert"
-            aria-live="polite"
-          ></p>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/jpeg" href="../Images/Screenshot_20260904_142806_Drive.jpg">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Administration | Laroche Construction</title>
+  <link rel="stylesheet" href="../Style/styles.css">
+</head>
+<body class="admin-page">
+  <section class="admin-login" id="admin-login" aria-labelledby="admin-login-title">
+    <div class="admin-login-card">
+      <a class="brand" href="../index.html" aria-label="Retour au site"><img src="../Images/Screenshot_20260904_142806_Drive.jpg" alt="Logo Laroche Construction"><span>LAROCHE<br><b>CONSTRUCTION</b></span></a>
+      <p class="eyebrow">ESPACE PRIVÉ</p>
+      <h1 id="admin-login-title">Connexion administrateur.</h1>
+      <p>Entrez votre email, votre mot de passe et votre code PIN pour accéder au tableau de bord Laroche Construction.</p>
+      <form id="admin-login-form" novalidate>
+        <label for="admin-email">Email administrateur</label>
+        <input id="admin-email" name="email" type="email" autocomplete="username" required>
+        <label for="admin-password">Mot de passe</label>
+        <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+        <label for="admin-pin">Code PIN</label>
+        <input id="admin-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required>
+        <button class="button button-gold" type="submit">Se connecter <span>↗</span></button>
+        <p class="admin-login-status" id="admin-login-status" role="alert" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+  <header class="admin-header">
+    <a class="brand" href="../index.html" aria-label="Retour au site">
+      <img src="../Images/Screenshot_20260904_142806_Drive.jpg" alt="Logo Laroche Construction">
+      <span>LAROCHE<br><b>CONSTRUCTION</b></span>
+    </a>
+    <div><span class="admin-badge">ADMINISTRATION</span>
+      <button class="admin-logout" id="admin-logout" type="button">Se déconnecter</button>
+      <button class="admin-menu" type="button" aria-label="Ouvrir le menu">☰</button>
+    </div>
+  </header>
+  <main class="admin-layout is-locked" id="admin-content">
+    <aside class="admin-sidebar">
+      <p class="admin-label">TABLEAU DE BORD</p>
+      <nav aria-label="Navigation administrateur">
+        <button class="admin-tab is-active" data-panel="overview">Vue d'ensemble</button>
+        <button class="admin-tab" data-panel="leads">Demandes de devis</button>
+        <button class="admin-tab" data-panel="orders">Commandes</button>
+        <button class="admin-tab" data-panel="stats">Chiffres clés</button>
+        <button class="admin-tab" data-panel="plans">Plans & tarifs</button>
+        <button class="admin-tab" data-panel="quiz">Paramètres du filtre</button>
+        <button class="admin-tab" data-panel="news">Actualités</button>
+        <button class="admin-tab" data-panel="videos">Réalisations vidéo</button>
+        <button class="admin-tab" data-panel="integrations">Services connectés</button>
+        <button class="admin-tab" data-panel="newsletter">Newsletter</button>
+        <button class="admin-tab" data-panel="settings">Coordonnées du site</button>
+      </nav>
+    </aside>
+    <section class="admin-content">
+      <div class="admin-panel is-active" id="panel-overview">
+        <p class="eyebrow">TABLEAU DE BORD</p>
+        <h1>Bienvenue dans votre espace de gestion.</h1>
+        <p class="admin-intro">Gérez les plans, les actualités, les paramètres du filtre et les intégrations de Laroche Construction.</p>
+        <div class="admin-stats">
+          <article>
+            <strong data-stat="plans">—</strong>
+            <span>Plans publiés</span>
+          </article>
+          <article>
+            <strong data-stat="news">—</strong>
+            <span>Actualités publiées</span>
+          </article>
+          <article>
+            <strong data-stat="subscribers">—</strong>
+            <span>Abonnés newsletter</span>
+          </article>
+          <article>
+            <strong data-stat="payments">—</strong>
+            <span>Paiements confirmés</span>
+          </article>
+          <article>
+            <strong data-stat="project-requests">—</strong>
+            <span>Demandes de devis transmises</span>
+          </article>
+        </div>
+        <div class="admin-notice">
+          <strong>Sécurité</strong>
+          <p>Les clés SasPay, Telegram, YouTube, Gmail et les identifiants d’administration ne sont jamais saisis ici. Ils restent dans les variables secrètes du serveur local et de Vercel.</p></div>
+      </div>
+
+      <div class="admin-panel" id="panel-leads">
+        <p class="eyebrow">CONTACTS</p><h2>Demandes de devis</h2>
+        <p class="admin-intro">Ces coordonnées sont visibles uniquement dans l’espace administrateur. Contactez la personne via les moyens qu’elle a fournis pour traiter sa demande.</p>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Nom</th><th>Email / téléphone</th><th>Budget indicatif</th><th>Réception</th><th>Notification</th></tr></thead><tbody id="leads-table"><tr><td colspan="5">Chargement des demandes…</td></tr></tbody></table></div>
+      </div>
+
+      <div class="admin-panel" id="panel-orders">
+        <p class="eyebrow">PAIEMENTS</p><h2>Commandes de plans</h2>
+        <p class="admin-intro">Le statut est confirmé par les vérifications serveur et les notifications signées SasPay, jamais par la seule page de retour.</p>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Plan</th><th>Client</th><th>Montant</th><th>Statut</th><th>Livraison</th><th>Date</th></tr></thead><tbody id="orders-table"><tr><td colspan="6">Chargement des commandes…</td></tr></tbody></table></div>
+      </div>
+
+      <div class="admin-panel" id="panel-stats">
+        <p class="eyebrow">ACCUEIL</p><h2>Chiffres clés</h2>
+        <p class="admin-intro">Ces valeurs alimentent la section « Bâtir la confiance. Mesurer l’impact. » de la page d’accueil.</p>
+        <form class="admin-form" data-endpoint="/api/admin/stats">
+          <div class="admin-form-grid">
+            <label>Projets réalisés<input name="projects" type="number" min="0" required></label>
+            <label>Années d'expérience<input name="experience" type="number" min="0" required></label>
+            <label>Collaborateurs<input name="collaborators" type="number" min="0" required></label>
+            <label>Villes couvertes<input name="cities" type="number" min="0" required></label>
+            <label>Clients accompagnés<input name="clients" type="number" min="0" required></label>
+          </div>
+          <button class="button button-gold" type="submit">Enregistrer les chiffres</button>
+          <p class="admin-status" role="status"></p>
         </form>
       </div>
-    </section>
-    <header class="admin-header">
-      <a class="brand" href="../index.html"
-        ><img
-          src="../image/Screenshot_20260904_142806_Drive.jpg"
-          alt="Laroche Construction"
-        /><span>LAROCHE<br /><b>CONSTRUCTION</b></span></a
-      >
-      <div>
-        <span class="admin-badge">ADMINISTRATION</span
-        ><button class="admin-logout" id="admin-logout" type="button">
-          Se déconnecter</button
-        ><button class="admin-menu" type="button" aria-label="Ouvrir le menu">
-          ☰
-        </button>
+
+      <div class="admin-panel" id="panel-plans">
+        <div class="admin-heading">
+          <div>
+            <p class="eyebrow">CATALOGUE</p>
+            <h2>Plans & tarifs</h2>
+          </div>
+          <button class="button button-gold admin-add" type="button" data-form="plan-form">Ajouter un plan <span>+</span></button>
+        </div>
+        <form class="admin-form is-hidden" id="plan-form" enctype="multipart/form-data">
+          <h3>Nouveau plan</h3>
+          <div class="admin-form-grid">
+            <label>Nom du plan<input name="name" required></label>
+            <label>Type<select name="type" required>
+              <option value="">Choisir</option>
+              <option value="residential">Construction résidentielle</option>
+              <option value="commercial">Construction commerciale</option>
+              <option value="industrial">Construction industrielle</option>
+              <option value="civil">Génie civil</option></select>
+            </label>
+            <label>Surface<select name="surface" required>
+              <option value="">Choisir</option>
+              <option value="under-100">Moins de 100 m²</option>
+              <option value="100-200">100 à 200 m²</option>
+              <option value="200-300">200 à 300 m²</option>
+              <option value="over-300">300 m² ou plus</option></select>
+            </label>
+            <label>Prix (FCFA)<input name="price" type="number" min="0" required></label>
+            <label class="admin-wide">Description<textarea name="description" rows="3" required></textarea></label>
+            <label>Image de couverture<input name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label><label>Plan PDF<input name="pdf" type="file" accept="application/pdf"></label><label>Publication<select name="status"><option value="hidden">Masqué — préparation</option><option value="published">Publié</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit">Enregistrer le plan</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p>
+        </form>
+        <div class="admin-table-wrap">
+          <table class="admin-table"><thead><tr><th>Plan</th><th>Type</th><th>Surface</th><th>Prix</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="plans-table"><tr><td colspan="6">Chargement des plans…</td></tr></tbody></table>
+        </div>
       </div>
-    </header>
-    <main class="admin-layout is-locked" id="admin-content">
-      <aside class="admin-sidebar">
-        <p class="admin-label">TABLEAU DE BORD</p>
-        <nav aria-label="Navigation administrateur">
-          <button
-            class="admin-tab is-active"
-            data-panel="overview"
-            type="button"
-          >
-            Vue d’ensemble</button
-          ><button class="admin-tab" data-panel="analytics" type="button">
-            Trafic & ventes</button
-          ><button class="admin-tab" data-panel="site-stats" type="button">
-            Chiffres du site</button
-          ><button class="admin-tab" data-panel="plans" type="button">
-            Plans & tarifs</button
-          ><button class="admin-tab" data-panel="news" type="button">
-            Actualités</button
-          ><button class="admin-tab" data-panel="videos" type="button">
-            Vidéos YouTube</button
-          ><button class="admin-tab" data-panel="orders" type="button">
-            Commandes</button
-          ><button class="admin-tab" data-panel="newsletter" type="button">
-            Newsletter</button
-          ><button class="admin-tab" data-panel="settings" type="button">
-            Coordonnées & réseaux</button
-          ><button class="admin-tab" data-panel="integrations" type="button">
-            Configuration technique
-          </button>
-        </nav>
-      </aside>
-      <section class="admin-content">
-        <div class="admin-panel is-active" id="panel-overview">
-          <p class="eyebrow">TABLEAU DE BORD</p>
-          <h1>Vue d’ensemble.</h1>
-          <p class="admin-intro">
-            Fréquentation anonyme; achats et envois selon les données
-            enregistrées dans Supabase.
-          </p>
-          <div class="admin-stats">
-            <article>
-              <strong data-stat="visitors-day">—</strong
-              ><span>Visiteurs aujourd’hui</span>
-            </article>
-            <article>
-              <strong data-stat="visitors-month">—</strong
-              ><span>Visiteurs ce mois</span>
-            </article>
-            <article>
-              <strong data-stat="paid-orders">—</strong><span>Plans payés</span>
-            </article>
-            <article>
-              <strong data-stat="project-requests">—</strong
-              ><span>Devis transmis</span>
-            </article>
-            <article>
-              <strong data-stat="news">—</strong
-              ><span>Actualités publiées</span>
-            </article>
-            <article>
-              <strong data-stat="subscribers">—</strong
-              ><span>Abonnés actifs</span>
-            </article>
-          </div>
-          <div class="admin-notice">
-            <strong>Version ordinateur</strong>
-            <p>
-              Ce panneau web est protégé et convient au déploiement Vercel. Un
-              exécutable Visual Basic pour Windows est un livrable séparé et ne
-              doit jamais contenir de clés serveur.
-            </p>
-          </div>
+
+      <div class="admin-panel" id="panel-quiz">
+        <p class="eyebrow">CONFIGURATION</p>
+        <h2>Paramètres du filtre</h2>
+        <p class="admin-intro">Les valeurs enregistrées ici servent au filtre de la page Trouver un plan et à l’association des plans.</p>
+        <form class="admin-form" data-endpoint="/api/admin/filter-settings">
+          <div class="admin-form-grid">
+            <label>Types de construction<textarea name="types" rows="4">Construction résidentielle
+Construction commerciale
+Construction industrielle
+Génie civil</textarea></label><label>Tranches de surface<textarea name="surfaces" rows="4">Moins de 100 m²
+100 à 200 m²
+200 à 300 m²
+300 m² ou plus</textarea></label><label class="admin-wide">Paramètres résidentiels<textarea name="residential" rows="4">Nombre de chambres;Nombre de douches / toilettes;Pièce principale;Piscine;Boukarou;Espace vert;Terrasse</textarea></label><label class="admin-wide">Paramètres commerciaux / industriels / génie civil<textarea name="other-services" rows="4">Type d’activité;Nombre de niveaux;Stationnement
+Type de bâtiment;Organisation du bâtiment;Contrainte principale
+Type d’ouvrage;Nature du terrain;Échelle du projet</textarea></label></div><button class="button button-gold" type="submit">Enregistrer les paramètres</button><p class="admin-status" role="status"></p></form></div>
+
+      <div class="admin-panel" id="panel-news">
+        <div class="admin-heading"><div>
+          <p class="eyebrow">CONTENU</p>
+          <h2>Actualités & événements</h2>
         </div>
-        <div class="admin-panel" id="panel-analytics">
-          <p class="eyebrow">FRÉQUENTATION</p>
-          <h2>Trafic & ventes</h2>
-          <div class="admin-stats admin-extra-stats">
-            <article>
-              <strong data-stat="visitors-day">—</strong
-              ><span>Visiteurs aujourd’hui</span>
-            </article>
-            <article>
-              <strong data-stat="visitors-week">—</strong><span>7 jours</span>
-            </article>
-            <article>
-              <strong data-stat="visitors-month">—</strong><span>30 jours</span>
-            </article>
-            <article>
-              <strong data-stat="visitors-year">—</strong><span>365 jours</span>
-            </article>
-            <article>
-              <strong data-stat="paid-orders">—</strong
-              ><span>Achats payés</span>
-            </article>
-            <article>
-              <strong data-stat="project-requests">—</strong
-              ><span>Devis transmis</span>
-            </article>
-          </div>
-          <div class="admin-table-wrap">
-            <h3>Plans les plus consultés (12 mois)</h3>
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Type</th>
-                  <th>Vues</th>
-                </tr>
-              </thead>
-              <tbody id="analytics-views">
-                <tr>
-                  <td colspan="3">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="admin-table-wrap">
-            <h3>Achats par catégorie (12 mois)</h3>
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Catégorie</th>
-                  <th>Achats</th>
-                  <th>Montant FCFA</th>
-                </tr>
-              </thead>
-              <tbody id="analytics-purchases">
-                <tr>
-                  <td colspan="3">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="admin-panel" id="panel-site-stats">
-          <p class="eyebrow">PAGE D’ACCUEIL</p>
-          <h2>Chiffres clés du site</h2>
-          <p class="admin-intro">
-            Ces chiffres de présentation sont distincts des mesures réelles de
-            fréquentation et des achats.
-          </p>
-          <form class="admin-form" id="stats-form">
-            <div class="admin-form-grid">
-              <label
-                >Projets réalisés<input
-                  name="projects"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required /></label
-              ><label
-                >Années d’expérience<input
-                  name="experience"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required /></label
-              ><label
-                >Collaborateurs<input
-                  name="collaborators"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required /></label
-              ><label
-                >Villes couvertes<input
-                  name="cities"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required /></label
-              ><label
-                >Clients accompagnés<input
-                  name="clients"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-              /></label>
-            </div>
-            <button class="button button-gold" type="submit">
-              Enregistrer les chiffres
-            </button>
-            <p class="admin-status" role="status" aria-live="polite"></p>
-          </form>
-        </div>
-        <div class="admin-panel" id="panel-plans">
-          <div class="admin-heading">
-            <div>
-              <p class="eyebrow">CATALOGUE</p>
-              <h2>Plans & tarifs</h2>
-            </div>
-            <button
-              class="button button-gold admin-add"
-              type="button"
-              data-form="plan-form"
-            >
-              Ajouter un plan <span>+</span>
-            </button>
-          </div>
-          <form
-            class="admin-form is-hidden"
-            id="plan-form"
-            enctype="multipart/form-data"
-          >
-            <h3>Nouveau plan</h3>
-            <div class="admin-form-grid">
-              <label>Nom<input name="name" maxlength="160" required /></label
-              ><label
-                >Type<select name="type" required>
-                  <option value="">Choisir</option>
-                  <option value="residential">Résidentiel</option>
-                  <option value="commercial">Commercial</option>
-                  <option value="industrial">Industriel</option>
-                  <option value="civil">Génie civil</option>
-                </select></label
-              >
-              <label
-                >Surface<select name="surface" required>
-                  <option value="">Choisir</option>
-                  <option value="under-100">Moins de 100 m²</option>
-                  <option value="100-200">100 à 200 m²</option>
-                  <option value="200-300">200 à 300 m²</option>
-                  <option value="over-300">300 m² ou plus</option>
-                </select></label
-              ><label
-                >Prix (FCFA)<input
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-              /></label>
-              <label class="admin-wide"
-                >Description<textarea
-                  name="description"
-                  rows="3"
-                  maxlength="4000"
-                  required
-                ></textarea>
-              </label>
-              <label class="admin-wide"
-                >Caractéristiques (une clé=valeur par ligne)<textarea
-                  name="characteristics"
-                  rows="5"
-                  placeholder="bedrooms=3&#10;bathrooms=3&#10;levels=two&#10;parking=garage"
-                ></textarea
-                ><small
-                  >Clés réutilisables par les filtres de la page Plans.</small
-                ></label
-              >
-              <label
-                >Couverture (JPG/PNG/WebP, 5 Mo max)<input
-                  name="cover"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp" /></label
-              ><label
-                >PDF privé (20 Mo max)<input
-                  name="pdf"
-                  type="file"
-                  accept="application/pdf" /></label
-              ><label
-                >Statut<select name="status">
-                  <option value="published">Publié</option>
-                  <option value="hidden">Masqué</option>
-                </select></label
-              >
-            </div>
-            <div class="admin-form-actions">
-              <button class="button button-gold" type="submit">
-                Enregistrer le plan</button
-              ><button
-                class="button button-outline dark-outline admin-cancel"
-                type="button"
-              >
-                Annuler
-              </button>
-            </div>
-            <p class="admin-status" role="status" aria-live="polite"></p>
-          </form>
-          <div class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Type</th>
-                  <th>Surface</th>
-                  <th>Prix</th>
-                  <th>Statut</th>
-                  <th>PDF</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="plans-table">
-                <tr>
-                  <td colspan="7">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="admin-panel" id="panel-news">
-          <div class="admin-heading">
-            <div>
-              <p class="eyebrow">CONTENU</p>
-              <h2>Actualités & événements</h2>
-            </div>
-            <button
-              class="button button-gold admin-add"
-              type="button"
-              data-form="news-form"
-            >
-              Nouvelle actualité <span>+</span>
-            </button>
-          </div>
-          <form
-            class="admin-form is-hidden"
-            id="news-form"
-            enctype="multipart/form-data"
-          >
-            <h3>Publier une actualité</h3>
-            <div class="admin-form-grid">
-              <label>Titre<input name="title" maxlength="220" required /></label
-              ><label
-                >Catégorie<input
-                  name="category"
-                  maxlength="80"
-                  value="Actualité"
-                  required /></label
-              ><label
-                >Date<input name="published_on" type="date" required /></label
-              ><label
-                >Localisation<input name="location" maxlength="180" /></label
-              ><label class="admin-wide"
-                >Résumé / sous-titre<textarea
-                  name="summary"
-                  rows="3"
-                  maxlength="4000"
-                  required
-                ></textarea></label
-              ><label class="admin-wide"
-                >Description / contexte<textarea
-                  name="content"
-                  rows="7"
-                ></textarea></label
-              ><label
-                >Image (JPG/PNG/WebP)<input
-                  name="image"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp" /></label
-              ><label
-                >Statut<select name="status">
-                  <option value="published">Publié</option>
-                  <option value="hidden">Masqué</option>
-                </select></label
-              >
-            </div>
-            <div class="admin-form-actions">
-              <button class="button button-gold" type="submit">
-                Enregistrer</button
-              ><button
-                class="button button-outline dark-outline admin-cancel"
-                type="button"
-              >
-                Annuler
-              </button>
-            </div>
-            <p class="admin-status" role="status" aria-live="polite"></p>
-          </form>
-          <div class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Titre</th>
-                  <th>Catégorie</th>
-                  <th>Date</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="news-table">
-                <tr>
-                  <td colspan="5">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="admin-panel" id="panel-videos">
-          <p class="eyebrow">RÉALISATIONS</p>
-          <h2>Vidéos YouTube</h2>
-          <p class="admin-intro">
-            Publiez les vidéos dans YouTube Studio. La galerie suit la playlist
-            de la chaîne et se rafraîchit environ toutes les cinq minutes.
-          </p>
-          <div class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Vidéo</th>
-                  <th>Publication</th>
-                  <th>Vues</th>
-                  <th>Source</th>
-                </tr>
-              </thead>
-              <tbody id="videos-table">
-                <tr>
-                  <td colspan="4">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="admin-panel" id="panel-orders">
-          <p class="eyebrow">ACHATS</p>
-          <h2>Commandes & envois</h2>
-          <p class="admin-intro">
-            Les PDF restent privés. La relance est permise uniquement après
-            confirmation du paiement.
-          </p>
-          <div class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Référence</th>
-                  <th>Plan</th>
-                  <th>Client</th>
-                  <th>Montant</th>
-                  <th>Paiement</th>
-                  <th>Email PDF</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="orders-table">
-                <tr>
-                  <td colspan="7">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="admin-panel" id="panel-newsletter">
-          <p class="eyebrow">ABONNÉS</p>
-          <h2>Newsletter</h2>
-          <p class="admin-intro">
-            Les adresses sont conservées dans Supabase après consentement
-            explicite. Aucun envoi de campagne automatique n’est activé.
-          </p>
-          <div class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Inscription</th>
-                  <th>Statut</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="subscribers-table">
-                <tr>
-                  <td colspan="4">Chargement…</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="admin-panel" id="panel-settings">
-          <p class="eyebrow">IDENTITÉ</p>
-          <h2>Coordonnées & réseaux</h2>
-          <form class="admin-form" id="settings-form">
-            <div class="admin-form-grid">
-              <label
-                >Email<input
-                  name="email"
-                  type="email"
-                  value="larocheconstruction19@gmail.com" /></label
-              ><label
-                >Téléphone<input
-                  name="phone"
-                  value="+237 656 70 80 07" /></label
-              ><label class="admin-wide"
-                >Adresse<textarea name="address" rows="2">
-Makepe, Douala, Cameroun</textarea></label
-              ><label
-                >WhatsApp<input
-                  name="whatsapp"
-                  type="url"
-                  value="https://wa.me/237656708007"
-              /></label>
-              <label
-                >Facebook<input
-                  name="facebook"
-                  type="url"
-                  placeholder="https://www.facebook.com/…" /></label
-              ><label
-                >Instagram<input
-                  name="instagram"
-                  type="url"
-                  placeholder="https://www.instagram.com/…" /></label
-              ><label
-                >LinkedIn<input
-                  name="linkedin"
-                  type="url"
-                  placeholder="https://www.linkedin.com/…" /></label
-              ><label
-                >TikTok<input
-                  name="tiktok"
-                  type="url"
-                  placeholder="https://www.tiktok.com/@…" /></label
-              ><label
-                >YouTube<input
-                  name="youtube"
-                  type="url"
-                  value="https://www.youtube.com/channel/UCV-Jtu_zpf4S87n9GyTrcDw" /></label
-              ><label
-                >X<input name="x" type="url" placeholder="https://x.com/…"
-              /></label>
-            </div>
-            <button class="button button-gold" type="submit">
-              Enregistrer
-            </button>
-            <p class="admin-status" role="status" aria-live="polite"></p>
-          </form>
-        </div>
-        <div class="admin-panel" id="panel-integrations">
-          <p class="eyebrow">CONFIGURATION SERVEUR</p>
-          <h2>Connexions API</h2>
-          <div class="admin-notice">
-            <strong>Ne saisissez aucun secret ici.</strong>
-            <p>
-              Configurez les secrets dans les variables d’environnement Vercel :
-              <code>SUPABASE_URL</code>, <code>SUPABASE_PUBLISHABLE_KEY</code>,
-              <code>SUPABASE_SECRET_KEY</code>,
-              <code>ADMIN_SESSION_SECRET</code>,
-              <code>MONETBIL_SERVICE_KEY</code>,
-              <code>MONETBIL_SECRET_KEY</code>,
-              <code>MONETBIL_NOTIFY_URL</code>, <code>TELEGRAM_BOT_TOKEN</code>,
-              <code>TELEGRAM_CHAT_ID</code>,
-              <code>GOOGLE_APPS_SCRIPT_URL</code>,
-              <code>GOOGLE_APPS_SCRIPT_TOKEN</code>,
-              <code>YOUTUBE_API_KEY</code> et <code>YOUTUBE_CHANNEL_ID</code>.
-            </p>
-          </div>
-          <p class="admin-intro">
-            Monetbil : paiement et callback signé. Google Apps Script : envoi du
-            PDF après paiement confirmé. Telegram : demandes et notifications.
-            YouTube : lecture serveur, clé jamais transmise au navigateur.
-          </p>
-          <p class="admin-intro">
-            Le programme Visual Basic .exe est distinct du site Vercel; il ne
-            doit pas intégrer de clé serveur et devra utiliser les mêmes API
-            protégées.
-          </p>
-        </div>
-      </section>
-    </main>
-    <script src="../JS/admin.js" defer></script>
-  </body>
+        <button class="button button-gold admin-add" type="button" data-form="news-form">Nouvelle actualité <span>+</span></button>
+      </div>
+      <form class="admin-form is-hidden" id="news-form" enctype="multipart/form-data"><h3>Publier une actualité</h3><div class="admin-form-grid"><label>Titre<input name="title" required></label><label>Catégorie<input name="category" required></label><label>Date<input name="date" type="date" required></label><label>Localisation<input name="location"></label><label class="admin-wide">Résumé<textarea name="summary" rows="3" required></textarea></label><label class="admin-wide">Contenu complet<textarea name="content" rows="8"></textarea></label><label>Image<input name="image" type="file" accept="image/*"></label><label>Statut<select name="status"><option value="published">Publié</option><option value="hidden">Masqué</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit">Enregistrer</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Titre</th><th>Catégorie</th><th>Date</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="news-table"><tr><td colspan="5">Chargement des actualités…</td></tr></tbody></table></div></div>
+
+      <div class="admin-panel" id="panel-videos"><div class="admin-heading"><div><p class="eyebrow">RÉALISATIONS</p><h2>Vidéos YouTube</h2></div></div><p class="admin-intro">Les vidéos sont publiées depuis YouTube Studio et synchronisées automatiquement. Cette page affiche les statistiques disponibles sans permettre l'envoi d'une vidéo.</p><form class="admin-form is-hidden youtube-admin-upload" id="video-form" data-endpoint="/api/admin/videos"><div class="admin-form-grid"><label class="admin-wide">Lien YouTube<input name="url" type="url" placeholder="https://www.youtube.com/shorts/..." required></label><label>Titre<input name="title" required></label><label>Date de publication<input name="date" type="date" required></label><label class="admin-wide">Description<textarea name="description" rows="3"></textarea></label><label>Statut<select name="status"><option value="published">Publié</option><option value="hidden">Masqué</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit">Publier la vidéo</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr>      <th>Vidéo</th><th>Date</th><th>Vues</th><th>Statut</th><th>Source</th></tr></thead><tbody id="videos-table"><tr>      <td colspan="5">Chargement des vidéos…</td></tr></tbody></table></div></div>
+
+      <div class="admin-panel" id="panel-integrations"><p class="eyebrow">SERVICES</p><h2>État des intégrations</h2><p class="admin-intro">Les secrets sont configurés dans <code>.env.local</code> pour le développement ou dans les variables d’environnement privées de Vercel. Cette page n’affiche que leur état de configuration, jamais leur valeur.</p><ul class="integration-status-list" id="integration-status"><li>Chargement de l’état des services…</li></ul><p class="admin-notice">En mode local, les services externes restent désactivés tant qu’aucune clé de test n’est configurée. Ne copiez jamais un secret dans un champ de formulaire ou dans le dépôt Git.</p></div>
+
+      <div class="admin-panel" id="panel-newsletter"><p class="eyebrow">ABONNÉS</p><h2>Newsletter</h2><p class="admin-intro">Cette liste conserve uniquement les adresses ayant donné leur consentement. Le bouton d’essai envoie un message de contrôle, pas une campagne groupée.</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Email</th><th>Inscription</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="subscribers-table"><tr><td colspan="4">Chargement des abonnés…</td></tr></tbody></table></div><form class="admin-form compact-form" data-endpoint="/api/admin/newsletter/test"><label>Envoyer un test à<input type="email" name="email" required></label><button class="button button-gold" type="submit">Envoyer un email test</button><p class="admin-status" role="status"></p></form></div>
+
+      <div class="admin-panel" id="panel-settings"><p class="eyebrow">IDENTITÉ</p><h2>Coordonnées du site</h2><form class="admin-form" data-endpoint="/api/admin/settings"><div class="admin-form-grid"><label>Adresse email<input name="email" type="email" value="larocheconstruction19@gmail.com"></label><label>Téléphone<input name="phone" value="+237 656 70 80 07"></label><label class="admin-wide">Adresse<textarea name="address" rows="2">Makepe, Douala, Cameroun</textarea></label><label>WhatsApp<input name="whatsapp" type="url" value="https://wa.me/237656708007"></label><label>Facebook<input name="facebook" type="url"></label><label>Instagram<input name="instagram" type="url"></label><label>LinkedIn<input name="linkedin" type="url"></label><label>TikTok<input name="tiktok" type="url"></label><label>YouTube<input name="youtube" type="url"></label><label>X<input name="x" type="url"></label><label class="admin-wide">Chaîne YouTube des réalisations<input name="youtubeChannelUrl" type="url" value="https://www.youtube.com/channel/UCV-Jtu_zpf4S87n9GyTrcDw"></label><label class="admin-wide">Identifiant de chaîne YouTube<input name="youtubeChannelId" value="UCV-Jtu_zpf4S87n9GyTrcDw"></label><label class="admin-wide">Identifiants des vidéos<textarea name="youtubeVideoIds" rows="3" placeholder="Un identifiant YouTube par ligne"></textarea></label></div><button class="button button-gold" type="submit">Enregistrer les coordonnées et les vidéos</button><p class="admin-status" role="status"></p></form></div>
+    </section>
+  </main>
+  <script src="../JS/admin.js"></script>
+</body>
 </html>

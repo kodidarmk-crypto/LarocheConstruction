@@ -1,69 +1,28 @@
 (() => {
-  const root = document.querySelector("#news-detail");
+  const root = document.querySelector('#news-detail');
   if (!root) return;
-  const escapeHtml = (value = "") =>
-    String(value).replace(
-      /[&<>"']/g,
-      (char) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#039;",
-        })[char],
-    );
-  const dateLabel = (value) => {
-    if (!value) return "";
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime())
-      ? ""
-      : new Intl.DateTimeFormat("fr-FR", {
-          day: "2-digit",
-          month: "long",
-          year: "numeric",
-        }).format(parsed);
-  };
-  const id = new URLSearchParams(window.location.search).get("id");
-  const renderError = (message) => {
-    root.innerHTML = `<div class="news-detail-error"><p class="eyebrow">ACTUALITÉ</p><h1>${escapeHtml(message)}</h1><a class="button button-gold" href="news.html">Retour aux actualités <span>↗</span></a></div>`;
-  };
+  const news = [
+    { id: 'news-1', image: '../Images/674114276_936184019165898_4583739317440869145_n.jpg', category: 'Sur le terrain', date: '2026-06-12', title: "Construire le prochain repère, un détail après l'autre.", summary: "Nos équipes avancent avec la même exigence : bâtir des espaces solides, utiles et pensés pour durer.", content: "Sur chaque chantier, la qualité se construit dans les détails. De la préparation du terrain aux dernières finitions, nos équipes coordonnent les savoir-faire et gardent le même objectif : livrer un lieu fiable, fonctionnel et durable." },
+    { id: 'news-2', image: '../Images/744393707_1008988125218820_8780422793840262853_n.jpg', category: 'Réalisations', date: '2026-05-28', title: "Dans les coulisses d'une nouvelle génération de maisons Laroche.", summary: "Découvrez les choix et les gestes qui donnent vie à nos projets résidentiels.", content: "Une maison Laroche est pensée autour des usages, de la lumière et du climat local. Chaque choix de conception est étudié avec nos équipes afin de créer un cadre de vie confortable, solide et cohérent avec son environnement." },
+    { id: 'news-3', image: '../Images/771998360_1032219502895682_3587179150862190081_n.jpg', category: 'Communauté', date: '2026-04-04', title: "Les personnes, le progrès et les lieux que nous partageons.", summary: "Laroche Construction grandit avec ses équipes, ses partenaires et les communautés qui l'accueillent.", content: "Construire, c'est aussi créer des liens. Nous avançons avec nos collaborateurs, nos partenaires et les communautés qui accueillent nos projets, dans une démarche fondée sur l'écoute et la responsabilité." }
+  ];
+  const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+  const normalizeImagePath = (value = '') => String(value).replace(/(^|\/)image\//gi, '$1Images/');
+  const formatDate = (value) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(value));
+  const id = new URLSearchParams(window.location.search).get('id');
   const render = (item) => {
-    if (!item || item.status === "hidden" || item.status === "draft") {
-      renderError("Cette actualité est indisponible.");
+    if (!item || item.status === 'hidden' || item.status === 'draft') {
+      root.innerHTML = '<div class="news-detail-error"><p class="eyebrow">ACTUALITÉ</p><h1>Cette actualité est indisponible.</h1><a class="button button-gold" href="news.html">Retour aux actualités <span>↗</span></a></div>';
       return;
     }
-    const date = dateLabel(
-      item.published_on || item.publishedAt || item.created_at,
-    );
-    const image =
-      item.image_path ||
-      item.image ||
-      item.imageUrl ||
-      "../image/Screenshot_20260904_142806_Drive.jpg";
-    const body = item.content || item.summary || "";
-    root.innerHTML = `<article><div class="news-detail-hero"><img src="${escapeHtml(image)}" alt="${escapeHtml(item.title || "Actualité Laroche Construction")}"><div><p class="eyebrow light">${escapeHtml(item.category || "ACTUALITÉS")}${date ? ` <span>—</span> <time datetime="${escapeHtml(item.published_on || item.publishedAt || "")}">${escapeHtml(date)}</time>` : ""}</p><h1>${escapeHtml(item.title || "")}</h1></div></div><div class="news-detail-body">${item.summary ? `<p class="news-detail-lead">${escapeHtml(item.summary)}</p>` : ""}<div class="news-detail-content">${escapeHtml(body)}</div><a class="text-link dark" href="news.html">Toutes les actualités <span>↗</span></a></div></article>`;
+    root.innerHTML = `<div class="news-detail-hero"><img src="${escapeHtml(normalizeImagePath(item.image || item.imageUrl || '../Images/Screenshot_20260904_142806_Drive.jpg'))}" alt="${escapeHtml(item.title)}"><div><p class="eyebrow light">${escapeHtml(item.category || 'ACTUALITÉS')} <span>—</span> ${formatDate(item.date || item.publishedAt || item.createdAt)}</p><h1>${escapeHtml(item.title)}</h1></div></div><div class="news-detail-body"><p class="news-detail-lead">${escapeHtml(item.summary || '')}</p><p>${escapeHtml(item.content || item.summary || '')}</p><a class="text-link dark" href="news.html">Toutes les actualités <span>↗</span></a></div>`;
   };
-  if (!id || id.length > 80) {
-    renderError("Cette actualité est indisponible.");
-    return;
-  }
-  root.textContent = "Chargement de l’actualité…";
-  fetch(`/api/public/news/${encodeURIComponent(id)}`, { cache: "no-store" })
-    .then(async (response) => {
-      const item = await response.json().catch(() => null);
-      if (!response.ok)
-        throw new Error(
-          response.status === 404
-            ? "Cette actualité est indisponible."
-            : "Le contenu est momentanément indisponible.",
-        );
-      return item;
+  render(news.find((item) => item.id === id) || news[0]);
+  fetch('/api/public/news')
+    .then((response) => { if (!response.ok) throw new Error(`Erreur serveur (${response.status})`); return response.json(); })
+    .then((data) => {
+      const items = Array.isArray(data) ? data : data.news;
+      if (Array.isArray(items)) render(items.find((item) => String(item.id) === id));
     })
-    .then(render)
-    .catch((error) =>
-      renderError(
-        error.message || "Le contenu est momentanément indisponible.",
-      ),
-    );
+    .catch(() => {});
 })();

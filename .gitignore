@@ -12,13 +12,8 @@ debug.log
 
 # Markdown files
 *.md
-!README.md
 !CLAUDE.md
-!admin-desktop/
-admin-desktop/obj/
-admin-desktop/bin/
-admin-desktop/publish/
-!admin-desktop/**/*.md
+!README.md
 
 # PDF files
 *.pdf
@@ -28,11 +23,13 @@ package-lock.json
 !package-lock.json
 node_modules/
 .next/
+.vercel/
 out/
 *.tsbuildinfo
 
 # Text files
 *.txt
+*.zip
 
 # Virtual Environments & IDE
 .venv/

@@ -1,0 +1,514 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+import type { NextRequest } from 'next/server';
+import { cleanText, consumeRateLimit, errorJson, json, readJsonLimited, readRawLimited } from '@/lib/server/security';
+import { getSupabaseAdmin } from '@/lib/server/supabase';
+import { listPublicVideos } from '@/lib/server/youtube';
+import { providerData, sendGmail, sendTelegramMessage, saspayRequest } from '@/lib/server/integrations';
+
+const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
+const newsletterSchema = z.object({
+  email: emailSchema,
+  source: z.enum(['website', 'plan-order', 'project-quiz', 'contact']).default('website'),
+  consent: z.literal(true),
+}).strict();
+const leadSchema = z.object({
+  contact: z.object({
+    lastName: z.string().trim().min(1).max(120),
+    firstName: z.string().trim().min(1).max(120),
+    email: emailSchema,
+    phone: z.string().trim().min(5).max(40),
+    budget: z.coerce.number().int().nonnegative().max(2_000_000_000).optional(),
+  }).strict(),
+  estimate: z.object({ amount: z.coerce.number().int().nonnegative().max(2_000_000_000).optional(), display: z.string().max(100).optional() }).strict().default({}),
+  quiz: z.record(z.string(), z.string().max(200)).default({}),
+  newsletter_consent: z.boolean().default(false),
+}).strict();
+const orderSchema = z.object({
+  plan_id: z.string().uuid(),
+  client_request_id: z.string().uuid(),
+  first_name: z.string().trim().min(1).max(100),
+  last_name: z.string().trim().min(1).max(100),
+  name: z.string().trim().max(200).optional(),
+  email: emailSchema,
+  phone: z.string().trim().min(5).max(40),
+  plan_name: z.string().max(160).optional(),
+  price: z.union([z.number(), z.string().max(30)]).optional(),
+}).strict();
+
+async function rateLimited(request: NextRequest, bucket: string, limit: number, seconds: number, extra = '') {
+  const result = await consumeRateLimit(request, bucket, limit, seconds, extra);
+  if (result === null) return errorJson('Le service est temporairement indisponible. Réessayez plus tard.', 503);
+  if (!result) return errorJson('Trop de tentatives. Veuillez réessayer plus tard.', 429);
+  return null;
+}
+
+function publicAssetUrl(path: string | null, bucket: string) {
+  if (!path) return null;
+  if (/^(https?:\/\/|\.\.?\/|\/)/i.test(path)) return path;
+  const supabase = getSupabaseAdmin();
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+export async function handlePublicGet(request: NextRequest, segments: string[]) {
+  if (segments[0] === 'health') return json({ ok: true, service: 'laroche-next', time: new Date().toISOString() });
+  const db = getSupabaseAdmin();
+
+  if (segments[0] === 'public' && segments[1] === 'stats') {
+    const { data, error } = await db.from('site_stats').select('projects,experience,collaborators,cities,clients').eq('id', true).maybeSingle();
+    if (error) return errorJson('Les chiffres du site sont temporairement indisponibles.', 503);
+    return json(data || { projects: 0, experience: 0, collaborators: 0, cities: 0, clients: 0 }, 200, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' });
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'plans' && segments[3] === 'download' && segments.length === 4) {
+    const planId = z.string().uuid().safeParse(segments[2]);
+    if (!planId.success) return errorJson('Plan introuvable.', 404);
+    const limited = await rateLimited(request, 'plan-download', 5, 3600, planId.data);
+    if (limited) return limited;
+    const { data: plan, error } = await db.from('plans').select('id,price,pdf_path,status').eq('id', planId.data).eq('status', 'published').maybeSingle();
+    if (error || !plan || Number(plan.price) !== 0 || !plan.pdf_path) return errorJson('Ce plan gratuit n’est pas disponible.', 404);
+    const { data: link, error: linkError } = await db.storage.from('plans-private').createSignedUrl(plan.pdf_path, 600);
+    if (linkError || !link?.signedUrl) return errorJson('Le téléchargement est temporairement indisponible.', 503);
+    return json({ download_url: link.signedUrl }, 200);
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'plans') {
+    const { data, error } = await db.from('public_plans').select('*').order('price', { ascending: true }).limit(200);
+    if (error) return errorJson('Le catalogue de plans est temporairement indisponible.', 503);
+    const plans = (data || []).map((item) => ({
+      ...item,
+      cover_path: publicAssetUrl(item.cover_path, 'site-media'),
+      coverUrl: publicAssetUrl(item.cover_path, 'site-media'),
+      surfaces: Array.isArray(item.surfaces) ? item.surfaces.join(' ') : '',
+    }));
+    return json(plans, 200, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' });
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'news') {
+    const { data, error } = await db.from('public_news').select('*').order('published_on', { ascending: false, nullsFirst: false }).limit(200);
+    if (error) return errorJson('Les actualités sont temporairement indisponibles.', 503);
+    const news = (data || []).map((item) => ({
+      ...item,
+      status: 'published',
+      image: publicAssetUrl(item.image_path, 'site-media'),
+      date: item.published_on,
+      publishedAt: item.published_on,
+      createdAt: item.created_at,
+    }));
+    return json(news, 200, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' });
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'videos') {
+    try {
+      const videos = await listPublicVideos();
+      return json(videos, 200, { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' });
+    } catch {
+      return errorJson('Les vidéos sont temporairement indisponibles.', 503);
+    }
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'social-links') {
+    const { data, error } = await db.from('public_social_links').select('network,url').order('network');
+    if (error) return errorJson('Les liens sociaux sont temporairement indisponibles.', 503);
+    return json(data || [], 200, { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' });
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'settings') {
+    const { data, error } = await db.from('site_settings').select('value').eq('key', 'social_links').maybeSingle();
+    if (error) return json({});
+    return json({ settings: data?.value || {} }, 200, { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' });
+  }
+
+  if (segments[0] === 'plan-orders' && segments[1] === 'status') return checkOrderStatus(request);
+  return errorJson('Route introuvable.', 404);
+}
+
+async function saveNewsletter(email: string, source: string) {
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { error } = await getSupabaseAdmin().from('newsletter_subscribers').upsert({
+    email, source, status: 'active', consented_at: new Date().toISOString(),
+    consent_source: source, consent_version: 'privacy-2026-11-17', unsubscribe_token_hash: tokenHash,
+  }, { onConflict: 'email' });
+  return error ? null : { token };
+}
+
+async function sendNewsletterConfirmation(email: string, token: string) {
+  const unsubscribeUrl = new URL('/page/newsletter-unsubscribe.html', siteBaseUrl());
+  unsubscribeUrl.hash = new URLSearchParams({ token }).toString();
+  return sendGmail({
+    to: email, subject: 'Votre inscription à la newsletter Laroche Construction',
+    text: `Merci de vous être inscrit(e) à la newsletter de Laroche Construction.\n\nPour vous désinscrire à tout moment, ouvrez ce lien et confirmez votre choix :\n${unsubscribeUrl.toString()}\n\nSi vous n’êtes pas à l’origine de cette inscription, vous pouvez vous désinscrire avec ce même lien.`,
+  });
+}
+
+async function subscribeNewsletter(request: NextRequest) {
+  const body = await readJsonLimited(request, 4_000);
+  if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
+  const limited = await rateLimited(request, 'newsletter', 8, 3600);
+  if (limited) return limited;
+  const input = newsletterSchema.safeParse(body.data);
+  if (!input.success) return errorJson('Vérifiez votre adresse email et votre consentement.', 400);
+  const subscription = await saveNewsletter(input.data.email, input.data.source);
+  if (!subscription) return errorJson('L’inscription est temporairement indisponible.', 503);
+  let emailSent = false;
+  try { emailSent = (await sendNewsletterConfirmation(input.data.email, subscription.token)).sent; }
+  catch { /* The consent is retained; email confirmation is best-effort until Gmail is configured. */ }
+  return json({ ok: true, status: 'subscribed', email_sent: emailSent }, 200);
+}
+
+async function unsubscribeNewsletter(request: NextRequest) {
+  const body = await readJsonLimited(request, 4_000);
+  if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
+  const parsed = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(body.data);
+  if (!parsed.success) return errorJson('Lien de désinscription invalide.', 400);
+  const limited = await rateLimited(request, 'newsletter-unsubscribe', 10, 3600);
+  if (limited) return limited;
+  const tokenHash = createHash('sha256').update(parsed.data.token).digest('hex');
+  const { data, error } = await getSupabaseAdmin().from('newsletter_subscribers')
+    .update({ status: 'unsubscribed', unsubscribe_token_hash: null })
+    .eq('unsubscribe_token_hash', tokenHash).eq('status', 'active').select('id').maybeSingle();
+  if (error) return errorJson('La désinscription est temporairement indisponible.', 503);
+  if (!data) return errorJson('Ce lien est invalide, expiré ou déjà utilisé.', 404);
+  return json({ ok: true });
+}
+
+function leadMessage(contact: z.infer<typeof leadSchema>['contact'], quiz: Record<string, string>, estimate: { display?: string }) {
+  const answers = Object.entries(quiz).slice(0, 18).map(([key, value]) => `- ${cleanText(key, 60)} : ${cleanText(value, 180)}`);
+  return [
+    'Nouvelle demande de projet — Laroche Construction',
+    `Nom : ${cleanText(contact.firstName, 100)} ${cleanText(contact.lastName, 100)}`,
+    `Email : ${contact.email}`,
+    `Téléphone : ${cleanText(contact.phone, 40)}`,
+    `Budget communiqué : ${contact.budget ?? 'non indiqué'} FCFA`,
+    `Estimation indicative affichée : ${cleanText(estimate.display || '', 100) || 'non disponible'}`,
+    'Réponses :',
+    ...answers,
+  ].join('\n').slice(0, 3900);
+}
+
+async function submitProjectLead(request: NextRequest) {
+  const body = await readJsonLimited(request, 20_000);
+  if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
+  const limited = await rateLimited(request, 'project-leads', 5, 3600);
+  if (limited) return limited;
+  const input = leadSchema.safeParse(body.data);
+  if (!input.success) return errorJson('Veuillez vérifier vos coordonnées et les réponses du formulaire.', 400);
+  const { contact, quiz, estimate, newsletter_consent } = input.data;
+  const db = getSupabaseAdmin();
+  const canonical = JSON.stringify({ contact, quiz });
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || 'development-only';
+  const requestHash = createHmac('sha256', secret).update(canonical).digest('hex');
+  const { data: claim, error: claimError } = await db.rpc('claim_project_request', { p_request_hash: requestHash });
+  if (claimError) return errorJson('Votre demande ne peut pas être confirmée actuellement.', 503);
+  if (claim?.claimed !== true) {
+    if (claim?.status === 'sent') return json({ quote: { status: 'sent', duplicate: true }, newsletter: { status: 'not_requested' } });
+    if (claim?.status === 'processing') return json({ quote: { status: 'processing' }, newsletter: { status: 'not_requested' } }, 202);
+  }
+
+  const { data: lead, error: leadError } = await db.from('project_leads').insert({
+    first_name: contact.firstName,
+    last_name: contact.lastName,
+    email: contact.email,
+    phone: contact.phone,
+    budget: contact.budget ?? null,
+    estimate_amount: estimate.amount ?? null,
+    quiz,
+    telegram_status: 'pending',
+  }).select('id').single();
+  if (leadError || !lead) {
+    await db.rpc('complete_project_request', { p_request_hash: requestHash, p_sent: false });
+    return errorJson('Votre demande n’a pas pu être enregistrée. Réessayez plus tard.', 503);
+  }
+
+  const message = leadMessage(contact, quiz, estimate);
+  const emailTo = process.env.LEADS_NOTIFICATION_EMAIL;
+  const notifications = await Promise.allSettled([
+    sendTelegramMessage(message),
+    emailTo ? sendGmail({ to: emailTo, subject: 'Nouvelle demande de projet', text: message, replyTo: contact.email }) : Promise.resolve({ configured: false, sent: false }),
+  ]);
+  const telegramSent = notifications[0].status === 'fulfilled' && notifications[0].value.sent;
+  const gmailSent = notifications[1].status === 'fulfilled' && notifications[1].value.sent;
+  await db.from('project_leads').update({ telegram_status: telegramSent ? 'sent' : 'failed' }).eq('id', lead.id);
+  const sent = telegramSent || gmailSent;
+  await db.rpc('complete_project_request', { p_request_hash: requestHash, p_sent: sent });
+
+  let newsletter: { status: string; email_sent?: boolean } = { status: 'not_requested' };
+  if (newsletter_consent) {
+    const subscription = await saveNewsletter(contact.email, 'project-quiz');
+    if (subscription) {
+      let emailSent = false;
+      try { emailSent = (await sendNewsletterConfirmation(contact.email, subscription.token)).sent; } catch { /* Confirmation email is best-effort. */ }
+      newsletter = { status: 'subscribed', email_sent: emailSent };
+    } else newsletter = { status: 'failed' };
+  }
+  return json({
+    quote: { status: sent ? 'sent' : 'processing' },
+    newsletter,
+  }, sent ? 200 : 202);
+}
+
+function siteBaseUrl() {
+  const value = process.env.SITE_URL || 'http://localhost:3000';
+  const url = new URL(value);
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+    throw new Error('SITE_URL must use HTTPS outside local development.');
+  }
+  return url.origin;
+}
+
+async function createPlanOrder(request: NextRequest) {
+  const body = await readJsonLimited(request, 8_000);
+  if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
+  const limited = await rateLimited(request, 'plan-orders', 5, 3600);
+  if (limited) return limited;
+  const input = orderSchema.safeParse(body.data);
+  if (!input.success) return errorJson('Vérifiez les informations du formulaire.', 400);
+
+  const db = getSupabaseAdmin();
+  const { data: plan, error: planError } = await db.from('plans')
+    .select('id,name,price,pdf_path,status')
+    .eq('id', input.data.plan_id)
+    .eq('status', 'published')
+    .maybeSingle();
+  if (planError || !plan) return errorJson('Ce plan n’est plus disponible.', 404);
+
+  if (Number(plan.price) === 0) {
+    if (!plan.pdf_path) return errorJson('Le fichier de ce plan n’est pas encore disponible.', 409);
+    const { data: link, error } = await db.storage.from('plans-private').createSignedUrl(plan.pdf_path, 600);
+    if (error || !link?.signedUrl) return errorJson('Le téléchargement de ce plan est temporairement indisponible.', 503);
+    return json({ download_url: link.signedUrl, free: true }, 200);
+  }
+
+  const { data: order, error: orderError } = await db.from('plan_orders').insert({
+    plan_id: plan.id,
+    client_request_id: input.data.client_request_id,
+    name: `${input.data.first_name} ${input.data.last_name}`.trim(),
+    email: input.data.email,
+    phone: input.data.phone,
+    amount: Number(plan.price),
+    currency: 'XAF',
+    status: 'pending',
+    delivery_status: 'pending',
+  }).select('id,amount,currency').single();
+  if (orderError || !order) {
+    if (orderError?.code === '23505') {
+      const { data: existing } = await db.from('plan_orders').select('id,plan_id,email,status,checkout_url').eq('client_request_id', input.data.client_request_id).maybeSingle();
+      if (existing && existing.plan_id === plan.id && existing.email === input.data.email && existing.status === 'pending' && existing.checkout_url) return json({ payment_url: existing.checkout_url, order_id: existing.id, reused: true }, 200);
+      return errorJson('Cette tentative existe déjà. Attendez quelques instants avant de réessayer afin d’éviter un paiement en double.', 409);
+    }
+    return errorJson('La commande ne peut pas être créée actuellement.', 503);
+  }
+
+  try {
+    const returnUrl = new URL('/page/plans.html', siteBaseUrl());
+    returnUrl.searchParams.set('order_id', order.id);
+    const response = await saspayRequest('/checkout-sessions/', {
+      method: 'POST',
+      body: JSON.stringify({
+        amount: String(order.amount),
+        currency: 'XAF',
+        country: 'CM',
+        customer_email: input.data.email,
+        customer_name: `${input.data.first_name} ${input.data.last_name}`.trim(),
+        customer_phone: input.data.phone,
+        description: `Plan de construction — ${cleanText(plan.name, 130)}`,
+        return_url: returnUrl.toString(),
+        metadata: { order_id: order.id, plan_id: plan.id },
+      }),
+    });
+    const data = providerData(response);
+    const sessionId = cleanText(data?.id || '', 200);
+    const paymentUrl = cleanText(data?.checkout_url || '', 1000);
+    const payment = new URL(paymentUrl);
+    if (!sessionId || payment.protocol !== 'https:' || !payment.hostname.endsWith('.saspay.me')) {
+      throw new Error('SasPay checkout response was invalid.');
+    }
+    const { error: updateError } = await db.from('plan_orders')
+      .update({ saspay_session_id: sessionId, checkout_url: paymentUrl })
+      .eq('id', order.id);
+    if (updateError) throw new Error('Could not persist payment session.');
+    return json({ payment_url: paymentUrl, order_id: order.id }, 201);
+  } catch {
+    await db.from('plan_orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
+    return errorJson('Le paiement sécurisé n’a pas pu être initialisé. Aucune confirmation de paiement n’a été reçue.', 502);
+  }
+}
+
+async function deliverOrderEmail(order: { id: string; email: string; name: string; pdf_path: string | null; delivery_status: string }) {
+  if (!order.pdf_path || !process.env.GMAIL_CLIENT_ID || !process.env.GMAIL_CLIENT_SECRET || !process.env.GMAIL_REFRESH_TOKEN || !process.env.GMAIL_SENDER) return;
+  const db = getSupabaseAdmin();
+  const { data: claimed } = await db.from('plan_orders')
+    .update({ delivery_status: 'sending' })
+    .eq('id', order.id).eq('delivery_status', 'pending').eq('status', 'paid')
+    .select('id').maybeSingle();
+  if (!claimed) return;
+  const { data: link, error } = await db.storage.from('plans-private').createSignedUrl(order.pdf_path, 3600);
+  if (error || !link?.signedUrl) {
+    await db.from('plan_orders').update({ delivery_status: 'failed' }).eq('id', order.id).eq('delivery_status', 'sending');
+    return;
+  }
+  try {
+    await sendGmail({
+      to: order.email,
+      subject: 'Votre plan Laroche Construction est prêt',
+      text: `Bonjour ${cleanText(order.name, 160)},\n\nVotre paiement a été confirmé. Téléchargez votre plan à l’aide de ce lien sécurisé, valable une heure :\n${link.signedUrl}\n\nSi le lien expire, contactez Laroche Construction à larocheconstruction19@gmail.com.\n\nMerci pour votre confiance.`,
+    });
+    await db.from('plan_orders').update({ delivery_status: 'sent' }).eq('id', order.id).eq('delivery_status', 'sending');
+  } catch {
+    await db.from('plan_orders').update({ delivery_status: 'failed' }).eq('id', order.id).eq('delivery_status', 'sending');
+  }
+}
+
+async function checkOrderStatus(request: NextRequest) {
+  const orderId = request.nextUrl.searchParams.get('order_id') || '';
+  if (!z.string().uuid().safeParse(orderId).success) return errorJson('Commande introuvable.', 404);
+  const limited = await rateLimited(request, 'order-status', 20, 3600, orderId);
+  if (limited) return limited;
+  const db = getSupabaseAdmin();
+  const { data: order, error } = await db.from('plan_orders')
+    .select('id,plan_id,name,email,amount,currency,status,saspay_session_id,delivery_status,plan:plans(name,pdf_path)')
+    .eq('id', orderId).maybeSingle();
+  if (error || !order) return errorJson('Commande introuvable.', 404);
+
+  let currentStatus = order.status;
+  if (currentStatus === 'pending' && order.saspay_session_id && process.env.SASPAY_API_KEY) {
+    try {
+      const response = await saspayRequest(`/checkout-sessions/${encodeURIComponent(order.saspay_session_id)}/status/`);
+      const data = providerData(response) || {};
+      if (String(data.status).toUpperCase() === 'PAID' && String(data.transaction_status).toUpperCase() === 'SUCCESS') {
+        const transactionId = cleanText(data.transaction_id || '', 200);
+        if (transactionId) {
+          const { data: applied } = await db.rpc('apply_saspay_payment', {
+            p_order_id: order.id,
+            p_provider_event_id: `checkout-status:${order.saspay_session_id}:SUCCESS`,
+            p_transaction_id: transactionId,
+            p_amount: Number(order.amount),
+            p_currency: order.currency,
+            p_status: 'SUCCESS',
+            p_payload_hash: createHash('sha256').update(JSON.stringify(data)).digest('hex'),
+          });
+          if (applied?.accepted) currentStatus = 'paid';
+        }
+      } else if (['FAILED', 'CANCELLED'].includes(String(data.status).toUpperCase())) {
+        const transactionId = cleanText(data.transaction_id || order.saspay_session_id, 200);
+        const { data: applied } = await db.rpc('apply_saspay_payment', {
+          p_order_id: order.id,
+          p_provider_event_id: `checkout-status:${order.saspay_session_id}:${String(data.status).toUpperCase()}`,
+          p_transaction_id: transactionId,
+          p_amount: Number(order.amount),
+          p_currency: order.currency,
+          p_status: String(data.status).toUpperCase(),
+          p_payload_hash: createHash('sha256').update(JSON.stringify(data)).digest('hex'),
+        });
+        if (applied?.accepted) currentStatus = String(data.status).toLowerCase();
+      }
+    } catch {
+      // Keep the last durable order status and let a later client retry the server-side verification.
+    }
+  }
+
+  const plan = Array.isArray(order.plan) ? order.plan[0] : order.plan;
+  if (currentStatus === 'paid' && plan?.pdf_path && order.delivery_status === 'pending') {
+    await deliverOrderEmail({ ...order, pdf_path: plan.pdf_path, delivery_status: order.delivery_status });
+  }
+  let downloadUrl: string | null = null;
+  if (currentStatus === 'paid' && plan?.pdf_path) {
+    const { data: signed, error: signedError } = await db.storage.from('plans-private').createSignedUrl(plan.pdf_path, 600);
+    if (!signedError) downloadUrl = signed?.signedUrl || null;
+  }
+  return json({
+    order_id: order.id,
+    plan_id: order.plan_id,
+    status: currentStatus,
+    amount: order.amount,
+    currency: order.currency,
+    plan_name: plan?.name || '',
+    delivery_status: order.delivery_status,
+    download_url: downloadUrl,
+  }, 200);
+}
+
+function validSaspayWebhook(rawBody: string, signature: string, timestamp: string, secret: string) {
+  if (!/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) return false;
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest();
+  const provided = Buffer.from(signature, 'hex');
+  return provided.length === expected.length && timingSafeEqual(provided, expected);
+}
+
+async function handleSaspayWebhook(request: NextRequest) {
+  const secret = process.env.SASPAY_WEBHOOK_SECRET;
+  if (!secret) return errorJson('Webhook non configuré.', 503);
+  const signature = request.headers.get('x-webhook-signature') || '';
+  const timestamp = request.headers.get('x-webhook-timestamp') || '';
+  const eventHeader = request.headers.get('x-webhook-event') || '';
+  const raw = await readRawLimited(request, 32_000);
+  if (!raw.ok) return errorJson(raw.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Corps du webhook invalide.', raw.reason === 'too_large' ? 413 : 400);
+  const rawBody = raw.body;
+  if (!validSaspayWebhook(rawBody, signature, timestamp, secret)) return errorJson('Signature de webhook invalide.', 401);
+  let payload: Record<string, unknown>;
+  try { payload = JSON.parse(rawBody) as Record<string, unknown>; } catch { return errorJson('Payload JSON invalide.', 400); }
+  if (payload.event !== eventHeader || !['transaction.success', 'transaction.failed', 'transaction.cancelled'].includes(String(payload.event))) {
+    return errorJson('Événement non accepté.', 400);
+  }
+  const data = payload.data as Record<string, unknown> | undefined;
+  const metadata = data?.metadata as Record<string, unknown> | undefined;
+  const orderId = String(metadata?.order_id || '');
+  if (!data || !z.string().uuid().safeParse(orderId).success) {
+    // The customer-return route independently verifies the stored checkout session with SasPay.
+    return json({ received: true, matched: false }, 200);
+  }
+  const db = getSupabaseAdmin();
+  const { data: order, error } = await db.from('plan_orders')
+    .select('id,amount,currency,status,saspay_session_id')
+    .eq('id', orderId).maybeSingle();
+  if (error || !order || order.currency !== 'XAF') return json({ received: true, matched: false }, 200);
+
+  const providerTransactionId = cleanText(data.id || '', 200);
+  const providerStatus = payload.event === 'transaction.success' ? 'SUCCESS' : payload.event === 'transaction.cancelled' ? 'CANCELLED' : 'FAILED';
+  if (!providerTransactionId) return errorJson('Identifiant de transaction invalide.', 400);
+  try {
+    const verifiedResponse = await saspayRequest(`/payments/${encodeURIComponent(providerTransactionId)}/verify/`);
+    const verified = providerData(verifiedResponse) || {};
+    const status = String(verified.status || '').toUpperCase();
+    const amount = Number(verified.requested_amount ?? verified.amount);
+    const currency = String(verified.currency || '').toUpperCase();
+    if (status !== providerStatus || !Number.isSafeInteger(Math.round(amount)) || Math.round(amount) !== Number(order.amount) || currency !== order.currency) {
+      return errorJson('La vérification distante ne correspond pas à la commande.', 409);
+    }
+    const eventType = String(payload.event);
+    const payloadHash = createHash('sha256').update(rawBody).digest('hex');
+    const { data: applied, error: applyError } = await db.rpc('apply_saspay_payment', {
+      p_order_id: order.id,
+      p_provider_event_id: eventType,
+      p_transaction_id: providerTransactionId,
+      p_amount: Number(order.amount),
+      p_currency: order.currency,
+      p_status: providerStatus,
+      p_payload_hash: payloadHash,
+    });
+    if (applyError || !applied?.accepted) return errorJson('La commande ne peut pas être actualisée.', 503);
+    if (providerStatus === 'SUCCESS') {
+      const { data: paidOrder } = await db.from('plan_orders')
+        .select('id,name,email,delivery_status,plan:plans(pdf_path)')
+        .eq('id', order.id).maybeSingle();
+      const plan = Array.isArray(paidOrder?.plan) ? paidOrder?.plan[0] : paidOrder?.plan;
+      if (paidOrder && plan?.pdf_path && paidOrder.delivery_status === 'pending') {
+        await deliverOrderEmail({ ...paidOrder, pdf_path: plan.pdf_path, delivery_status: paidOrder.delivery_status });
+      }
+    }
+    return json({ received: true, matched: true, status: applied.status }, 200);
+  } catch {
+    return errorJson('Vérification du paiement momentanément indisponible.', 503);
+  }
+}
+
+export async function handlePublicPost(request: NextRequest, segments: string[]) {
+  if (segments[0] === 'newsletter' && segments[1] === 'subscribe') return subscribeNewsletter(request);
+  if (segments[0] === 'newsletter' && segments[1] === 'unsubscribe') return unsubscribeNewsletter(request);
+  if (segments[0] === 'project-leads' && segments.length === 1) return submitProjectLead(request);
+  if (segments[0] === 'plan-orders' && segments.length === 1) return createPlanOrder(request);
+  if (segments[0] === 'webhooks' && segments[1] === 'saspay') return handleSaspayWebhook(request);
+  return errorJson('Route introuvable.', 404);
+}
