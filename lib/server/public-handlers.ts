@@ -35,6 +35,10 @@ const orderSchema = z.object({
   plan_name: z.string().max(160).optional(),
   price: z.union([z.number(), z.string().max(30)]).optional(),
 }).strict();
+const planDownloadSchema = z.object({
+  order_id: z.string().uuid(),
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+}).strict();
 
 async function rateLimited(request: NextRequest, bucket: string, limit: number, seconds: number, extra = '') {
   const result = await consumeRateLimit(request, bucket, limit, seconds, extra);
@@ -271,6 +275,59 @@ function siteBaseUrl() {
   return url.origin;
 }
 
+function planDownloadSecret() {
+  const secret = process.env.PLAN_DOWNLOAD_SECRET;
+  if (!secret || Buffer.byteLength(secret, 'utf8') < 32) throw new Error('Plan download secret is missing or too short.');
+  return secret;
+}
+
+function orderAccessToken(orderId: string) {
+  return createHmac('sha256', planDownloadSecret()).update(`order-status:v1:${orderId}`).digest('base64url');
+}
+
+function planDownloadToken(orderId: string) {
+  return createHmac('sha256', planDownloadSecret()).update(`plan-download:v1:${orderId}`).digest('base64url');
+}
+
+function sha256Token(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function constantTimeTextEqual(value: string, expected: string) {
+  const actualBytes = Buffer.from(value, 'utf8');
+  const expectedBytes = Buffer.from(expected, 'utf8');
+  return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+}
+
+function tokenMatchesHash(token: string, expectedHash: string | null) {
+  return Boolean(expectedHash && /^[a-f0-9]{64}$/.test(expectedHash) && constantTimeTextEqual(sha256Token(token), expectedHash));
+}
+
+function planDownloadPageUrl(orderId: string, token: string) {
+  const url = new URL('/page/plan-download.html', siteBaseUrl());
+  url.searchParams.set('order_id', orderId);
+  url.hash = new URLSearchParams({ token }).toString();
+  return url.toString();
+}
+
+async function ensurePlanDownloadLink(orderId: string) {
+  let token: string;
+  try { token = planDownloadToken(orderId); } catch { return null; }
+  const tokenHash = sha256Token(token);
+  const db = getSupabaseAdmin();
+  const { error: writeError } = await db.from('plan_orders')
+    .update({ download_token_hash: tokenHash })
+    .eq('id', orderId).eq('status', 'paid').is('download_token_hash', null);
+  if (writeError) return null;
+  const { data, error } = await db.from('plan_orders')
+    .select('download_token_hash,downloaded_at').eq('id', orderId).maybeSingle();
+  if (error || !data || data.download_token_hash !== tokenHash) return null;
+  return {
+    url: planDownloadPageUrl(orderId, token),
+    used: Boolean(data.downloaded_at),
+  };
+}
+
 async function createPlanOrder(request: NextRequest) {
   const body = await readJsonLimited(request, 8_000);
   if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
@@ -294,6 +351,10 @@ async function createPlanOrder(request: NextRequest) {
     return json({ download_url: link.signedUrl, free: true }, 200);
   }
 
+  try { planDownloadSecret(); } catch {
+    return errorJson('Le téléchargement sécurisé n’est pas configuré. Aucune commande payante ne peut être initiée.', 503);
+  }
+
   const { data: order, error: orderError } = await db.from('plan_orders').insert({
     plan_id: plan.id,
     client_request_id: input.data.client_request_id,
@@ -308,7 +369,7 @@ async function createPlanOrder(request: NextRequest) {
   if (orderError || !order) {
     if (orderError?.code === '23505') {
       const { data: existing } = await db.from('plan_orders').select('id,plan_id,email,status,checkout_url').eq('client_request_id', input.data.client_request_id).maybeSingle();
-      if (existing && existing.plan_id === plan.id && existing.email === input.data.email && existing.status === 'pending' && existing.checkout_url) return json({ payment_url: existing.checkout_url, order_id: existing.id, reused: true }, 200);
+      if (existing && existing.plan_id === plan.id && existing.email === input.data.email && existing.status === 'pending' && existing.checkout_url) return json({ payment_url: existing.checkout_url, order_id: existing.id, order_access_token: orderAccessToken(existing.id), reused: true }, 200);
       return errorJson('Cette tentative existe déjà. Attendez quelques instants avant de réessayer afin d’éviter un paiement en double.', 409);
     }
     return errorJson('La commande ne peut pas être créée actuellement.', 503);
@@ -342,7 +403,7 @@ async function createPlanOrder(request: NextRequest) {
       .update({ saspay_session_id: sessionId, checkout_url: paymentUrl })
       .eq('id', order.id);
     if (updateError) throw new Error('Could not persist payment session.');
-    return json({ payment_url: paymentUrl, order_id: order.id }, 201);
+    return json({ payment_url: paymentUrl, order_id: order.id, order_access_token: orderAccessToken(order.id) }, 201);
   } catch {
     await db.from('plan_orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
     return errorJson('Le paiement sécurisé n’a pas pu être initialisé. Aucune confirmation de paiement n’a été reçue.', 502);
@@ -351,22 +412,19 @@ async function createPlanOrder(request: NextRequest) {
 
 async function deliverOrderEmail(order: { id: string; email: string; name: string; pdf_path: string | null; delivery_status: string }) {
   if (!order.pdf_path || !process.env.GMAIL_CLIENT_ID || !process.env.GMAIL_CLIENT_SECRET || !process.env.GMAIL_REFRESH_TOKEN || !process.env.GMAIL_SENDER) return;
+  const download = await ensurePlanDownloadLink(order.id);
+  if (!download || download.used) return;
   const db = getSupabaseAdmin();
   const { data: claimed } = await db.from('plan_orders')
     .update({ delivery_status: 'sending' })
     .eq('id', order.id).eq('delivery_status', 'pending').eq('status', 'paid')
     .select('id').maybeSingle();
   if (!claimed) return;
-  const { data: link, error } = await db.storage.from('plans-private').createSignedUrl(order.pdf_path, 3600);
-  if (error || !link?.signedUrl) {
-    await db.from('plan_orders').update({ delivery_status: 'failed' }).eq('id', order.id).eq('delivery_status', 'sending');
-    return;
-  }
   try {
     await sendGmail({
       to: order.email,
       subject: 'Votre plan Laroche Construction est prêt',
-      text: `Bonjour ${cleanText(order.name, 160)},\n\nVotre paiement a été confirmé. Téléchargez votre plan à l’aide de ce lien sécurisé, valable une heure :\n${link.signedUrl}\n\nSi le lien expire, contactez Laroche Construction à larocheconstruction19@gmail.com.\n\nMerci pour votre confiance.`,
+      text: `Bonjour ${cleanText(order.name, 160)},\n\nVotre paiement a été confirmé. Ouvrez ce lien personnel, puis cliquez sur « Télécharger le plan » :\n${download.url}\n\nLe lien n’expire pas tant qu’il n’a pas été utilisé. Le premier téléchargement le rendra inutilisable. Si le téléchargement échoue après le clic, contactez Laroche Construction à larocheconstruction19@gmail.com.\n\nMerci pour votre confiance.`,
     });
     await db.from('plan_orders').update({ delivery_status: 'sent' }).eq('id', order.id).eq('delivery_status', 'sending');
   } catch {
@@ -377,6 +435,12 @@ async function deliverOrderEmail(order: { id: string; email: string; name: strin
 async function checkOrderStatus(request: NextRequest) {
   const orderId = request.nextUrl.searchParams.get('order_id') || '';
   if (!z.string().uuid().safeParse(orderId).success) return errorJson('Commande introuvable.', 404);
+  const suppliedAccessToken = request.headers.get('x-order-access-token') || '';
+  let expectedAccessToken: string;
+  try { expectedAccessToken = orderAccessToken(orderId); } catch {
+    return errorJson('La vérification sécurisée des commandes n’est pas configurée.', 503);
+  }
+  if (!constantTimeTextEqual(suppliedAccessToken, expectedAccessToken)) return errorJson('Commande introuvable.', 404);
   const limited = await rateLimited(request, 'order-status', 20, 3600, orderId);
   if (limited) return limited;
   const db = getSupabaseAdmin();
@@ -427,9 +491,11 @@ async function checkOrderStatus(request: NextRequest) {
     await deliverOrderEmail({ ...order, pdf_path: plan.pdf_path, delivery_status: order.delivery_status });
   }
   let downloadUrl: string | null = null;
+  let downloadUsed = false;
   if (currentStatus === 'paid' && plan?.pdf_path) {
-    const { data: signed, error: signedError } = await db.storage.from('plans-private').createSignedUrl(plan.pdf_path, 600);
-    if (!signedError) downloadUrl = signed?.signedUrl || null;
+    const download = await ensurePlanDownloadLink(order.id);
+    if (download?.used) downloadUsed = true;
+    else if (download) downloadUrl = download.url;
   }
   return json({
     order_id: order.id,
@@ -440,7 +506,57 @@ async function checkOrderStatus(request: NextRequest) {
     plan_name: plan?.name || '',
     delivery_status: order.delivery_status,
     download_url: downloadUrl,
+    download_used: downloadUsed,
   }, 200);
+}
+
+async function downloadPlanOrder(request: NextRequest) {
+  const body = await readJsonLimited(request, 4_000);
+  if (!body.ok) return errorJson(body.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Requête JSON invalide.', body.reason === 'too_large' ? 413 : 400);
+  const parsed = planDownloadSchema.safeParse(body.data);
+  if (!parsed.success) return errorJson('Lien de téléchargement invalide.', 400);
+  const { order_id: orderId, token } = parsed.data;
+  const limited = await rateLimited(request, 'plan-download-once', 5, 3600, orderId);
+  if (limited) return limited;
+
+  const db = getSupabaseAdmin();
+  const tokenHash = sha256Token(token);
+  const { data: order, error: orderError } = await db.from('plan_orders')
+    .select('id,status,download_token_hash,downloaded_at')
+    .eq('id', orderId).maybeSingle();
+  if (orderError) return errorJson('Le téléchargement est temporairement indisponible.', 503);
+  if (!order || order.status !== 'paid' || !tokenMatchesHash(token, order.download_token_hash)) {
+    return errorJson('Ce lien est invalide ou ne correspond pas à un paiement confirmé.', 404);
+  }
+  if (order.downloaded_at) return errorJson('Ce lien de téléchargement a déjà été utilisé.', 410);
+
+  const { data: claim, error: claimError } = await db.rpc('claim_plan_download', {
+    p_order_id: orderId,
+    p_token_hash: tokenHash,
+  });
+  if (claimError) return errorJson('La réservation du téléchargement est temporairement indisponible.', 503);
+  if (!claim?.accepted) {
+    return errorJson(claim?.reason === 'file_unavailable' ? 'Le fichier du plan n’est pas disponible.' : 'Ce lien de téléchargement a déjà été utilisé ou n’est plus valide.', claim?.reason === 'file_unavailable' ? 503 : 410);
+  }
+
+  const claimedAt = String(claim.claimed_at || '');
+  const pdfPath = String(claim.pdf_path || '');
+  const { data: file, error: fileError } = await db.storage.from('plans-private').download(pdfPath);
+  if (fileError || !file || !claimedAt) {
+    if (claimedAt) await db.rpc('release_plan_download', { p_order_id: orderId, p_token_hash: tokenHash, p_claimed_at: claimedAt });
+    return errorJson('Le fichier n’a pas pu être transmis. Le lien reste disponible; réessayez plus tard.', 503);
+  }
+
+  return new Response(file, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="Laroche-plan-${orderId}.pdf"`,
+      'Cache-Control': 'private, no-store, no-cache, max-age=0',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    },
+  });
 }
 
 function validSaspayWebhook(rawBody: string, signature: string, timestamp: string, secret: string) {
@@ -522,6 +638,7 @@ export async function handlePublicPost(request: NextRequest, segments: string[])
   if (segments[0] === 'newsletter' && segments[1] === 'subscribe') return subscribeNewsletter(request);
   if (segments[0] === 'newsletter' && segments[1] === 'unsubscribe') return unsubscribeNewsletter(request);
   if (segments[0] === 'project-leads' && segments.length === 1) return submitProjectLead(request);
+  if (segments[0] === 'plan-orders' && segments[1] === 'download' && segments.length === 2) return downloadPlanOrder(request);
   if (segments[0] === 'plan-orders' && segments.length === 1) return createPlanOrder(request);
   if (segments[0] === 'webhooks' && segments[1] === 'saspay') return handleSaspayWebhook(request);
   return errorJson('Route introuvable.', 404);

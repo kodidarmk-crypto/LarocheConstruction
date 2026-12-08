@@ -4,7 +4,7 @@ Le site conserve ses pages HTML, ses styles et ses URL existantes. Next.js sert 
 
 Les fichiers HTML/CSS/JS et images fournis sont conservés dans les dossiers sources (`page/`, `Style/`, `JS/`, `Images/`) et recopiés à l’identique dans `public/`, le répertoire réellement servi par Next.js. Si vous modifiez le frontend, recopiez la ressource modifiée vers `public/` et vérifiez cette synchronisation avec `npm test`.
 
-> **État du projet :** le projet Supabase existant est actif et sa migration de moindre privilège a été appliquée. Le code sera synchronisé avec le dépôt GitHub autorisé; Vercel et SasPay sandbox restent à configurer et à tester. Aucun paiement réel ni achat de domaine n’a été effectué. N’activez pas les paiements de production tant que les étapes « avant lancement » ne sont pas terminées.
+> **État du projet :** le projet Supabase existant est actif et les migrations de moindre privilège et de téléchargement à usage unique ont été appliquées. Le dépôt GitHub autorisé contient le code correspondant. Vercel et SasPay sandbox restent à configurer et à tester. Aucun paiement réel ni achat de domaine n’a été effectué. N’activez pas les paiements de production tant que les étapes « avant lancement » ne sont pas terminées.
 
 ## 1. Prérequis
 
@@ -75,6 +75,7 @@ Connectez-vous à Supabase Studio et rejouez la seconde requête ci-dessus avec 
 | `SASPAY_API_KEY` | Clé serveur SasPay sandbox (`sk_test_…`) ou production (`sk_live_…`). | Paiements |
 | `SASPAY_API_BASE_URL` | En test : `https://sandbox-api.saspay.me/api/v1`; en production : `https://api.saspay.me/api/v1`. | Paiements |
 | `SASPAY_WEBHOOK_SECRET` | Secret configuré pour le webhook; la signature est vérifiée par le backend. | Webhooks |
+| `PLAN_DOWNLOAD_SECRET` | Secret aléatoire dédié de 32 octets minimum pour créer des liens HMAC personnels. Ne pas le changer tant que des liens inutilisés existent. | Oui pour les commandes payantes |
 | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` | Clé restreinte à YouTube Data API v3 et ID exact de la chaîne. | Vidéos dynamiques |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Bot et chat de notification des demandes. | Notification Telegram |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` | OAuth et identité d’envoi Gmail côté serveur. | Courriels |
@@ -83,6 +84,8 @@ Connectez-vous à Supabase Studio et rejouez la seconde requête ci-dessus avec 
 Configurez des valeurs séparées pour local, preview et production. Ne copiez pas les clés locales vers Vercel.
 
 Les formulaires de projet et de commande n’inscrivent une adresse à la newsletter qu’après un consentement explicite. La confirmation par email est envoyée si Gmail est configuré. Le formulaire `/page/newsletter-unsubscribe.html` demande l’adresse et une case de confirmation; les liens email conservent aussi un jeton individuel. La politique de confidentialité renvoie à ce formulaire. Le mode sans jeton, demandé pour le lien public de la politique, peut désinscrire une adresse saisie par un tiers; la route est limitée en fréquence. Aucun envoi groupé d’actualités n’est encore implémenté.
+
+Les commandes payantes utilisent un lien de téléchargement unique par commande. L’email et la page de retour ouvrent `/page/plan-download.html`; ouvrir cette page ne consomme pas le lien, seul le clic sur « Télécharger le plan » le fait. Le jeton ne contient pas de date d’expiration et son hash est conservé dans `plan_orders`; une fonction SQL réserve le téléchargement une seule fois. Le serveur transmet le PDF depuis le bucket privé au lieu d’exposer un lien Supabase réutilisable. Une erreur de lecture du stockage libère la réservation; une coupure réseau après celle-ci peut nécessiter une aide du support. Le secret `PLAN_DOWNLOAD_SECRET` doit être défini dans chaque environnement; le changer invalide les liens non utilisés déjà envoyés.
 
 Le backend impose le bucket privé `plans-private`, le bucket média public `site-media`, le pays de paiement `CM` et la devise `XAF`; ces paramètres de sécurité et de catalogue ne sont pas modifiables au moyen de variables d’environnement.
 
@@ -98,7 +101,7 @@ Le projet cloud déjà rattaché à Laroche Construction est `irvpphhsljmhajxoas
 
 ### Utiliser ultérieurement la CLI pour pousser le schéma
 
-Le projet cloud possède déjà cinq entrées de migration, tandis que l’archive initiale et le dépôt GitHub n’ont pas encore une baseline complète identique. La migration initiale divergente du ZIP n’est pas incluse dans le dépôt publié. **Ne lancez pas `supabase db push` sur le projet cloud.** Il faudra d’abord récupérer une baseline contrôlée (`supabase db pull --remote`), comparer chaque migration et relire le plan de déploiement. N’utilisez `supabase migration repair` que si le schéma réel correspond intégralement à la migration concernée.
+Le projet cloud possède six entrées de migration, tandis que l’archive initiale et le dépôt GitHub n’ont pas encore une baseline complète identique. La migration initiale divergente du ZIP n’est pas incluse dans le dépôt publié. **Ne lancez pas `supabase db push` sur le projet cloud.** Il faudra d’abord récupérer une baseline contrôlée (`supabase db pull --remote`), comparer chaque migration et relire le plan de déploiement. N’utilisez `supabase migration repair` que si le schéma réel correspond intégralement à la migration concernée.
 
 La base locale et le projet cloud sont séparés. Le seed ne contient que des statistiques neutres à zéro : il ne crée ni faux client ni faux achat. Les plans doivent être ajoutés par l’admin avec un vrai fichier PDF avant publication.
 

@@ -78,15 +78,24 @@
   async function verifyReturnedPayment(attempt) {
     if (!paymentReturnStatus || !/^[0-9a-f-]{36}$/i.test(returnedOrderId || '')) return;
     try {
-      const response = await fetch(`/api/plan-orders/status?order_id=${encodeURIComponent(returnedOrderId)}`, { cache: 'no-store' });
+      const accessToken = sessionStorage.getItem(`laroche-order-access:${returnedOrderId}`);
+      if (!accessToken) {
+        paymentReturnStatus.textContent = 'Paiement de retour détecté. Ouvrez le lien personnel reçu par email pour télécharger votre plan.';
+        return;
+      }
+      const response = await fetch(`/api/plan-orders/status?order_id=${encodeURIComponent(returnedOrderId)}`, {
+        headers: { 'x-order-access-token': accessToken },
+        cache: 'no-store',
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error('Vérification indisponible.');
       if (['paid', 'failed', 'cancelled'].includes(result.status) && result.plan_id) {
         try { sessionStorage.removeItem(`laroche-plan-order:${result.plan_id}`); } catch { /* storage may be unavailable */ }
       }
       if (result.status === 'paid') {
-        if (result.download_url) showDownloadLink(result.download_url);
-        else paymentReturnStatus.textContent = 'Paiement confirmé. Le fichier est en préparation; contactez-nous si vous ne le recevez pas par email.';
+        if (result.download_url) showDownloadLink(result.download_url, 'Ouvrir mon lien de téléchargement unique', 'Paiement confirmé. ');
+        else if (result.download_used) paymentReturnStatus.textContent = 'Le lien de téléchargement a déjà été utilisé. Contactez-nous si le fichier ne vous est pas parvenu.';
+        else paymentReturnStatus.textContent = 'Paiement confirmé. Votre lien de téléchargement personnel est en préparation; consultez aussi votre email.';
         return;
       }
       if (result.status === 'failed' || result.status === 'cancelled') {
@@ -336,6 +345,9 @@
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.message || `Erreur serveur (${response.status})`);
+      }
+      if (result.order_id && result.order_access_token) {
+        try { sessionStorage.setItem(`laroche-order-access:${result.order_id}`, result.order_access_token); } catch { /* email link remains available */ }
       }
       const paymentUrl = result.payment_url || result.paymentUrl;
       if (!paymentUrl) throw new Error('Le paiement n’a pas été initialisé. Aucun paiement n’est confirmé.');

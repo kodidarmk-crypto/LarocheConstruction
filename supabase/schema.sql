@@ -150,6 +150,8 @@ create table if not exists public.plan_orders (
   saspay_transaction_id text unique,
   paid_at timestamptz,
   delivery_status text not null default 'pending' check (delivery_status in ('pending', 'sending', 'sent', 'failed')),
+  download_token_hash text check (download_token_hash is null or download_token_hash ~ '^[a-f0-9]{64}$'),
+  downloaded_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -365,6 +367,65 @@ begin
 end;
 $$;
 
+create or replace function public.claim_plan_download(p_order_id uuid, p_token_hash text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_order public.plan_orders%rowtype;
+  v_pdf_path text;
+  v_claimed_at timestamptz;
+begin
+  if p_order_id is null or p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
+    return jsonb_build_object('accepted', false, 'reason', 'invalid_link');
+  end if;
+
+  select * into v_order from public.plan_orders where id = p_order_id for update;
+  if not found or v_order.status <> 'paid'
+     or v_order.download_token_hash is distinct from p_token_hash
+     or v_order.downloaded_at is not null then
+    return jsonb_build_object('accepted', false, 'reason', 'invalid_or_used_link');
+  end if;
+
+  select pdf_path into v_pdf_path from public.plans where id = v_order.plan_id;
+  if v_pdf_path is null or char_length(v_pdf_path) = 0 then
+    return jsonb_build_object('accepted', false, 'reason', 'file_unavailable');
+  end if;
+
+  v_claimed_at := clock_timestamp();
+  update public.plan_orders set downloaded_at = v_claimed_at
+  where id = v_order.id and downloaded_at is null;
+  if not found then
+    return jsonb_build_object('accepted', false, 'reason', 'already_used');
+  end if;
+
+  return jsonb_build_object('accepted', true, 'pdf_path', v_pdf_path, 'claimed_at', v_claimed_at);
+end;
+$$;
+
+create or replace function public.release_plan_download(p_order_id uuid, p_token_hash text, p_claimed_at timestamptz)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_released boolean := false;
+begin
+  if p_order_id is null or p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' or p_claimed_at is null then
+    return jsonb_build_object('released', false);
+  end if;
+
+  update public.plan_orders set downloaded_at = null
+  where id = p_order_id and status = 'paid' and download_token_hash = p_token_hash
+    and downloaded_at = p_claimed_at;
+  v_released := found;
+  return jsonb_build_object('released', v_released);
+end;
+$$;
+
 create index if not exists plans_public_sort_idx on public.plans (price asc, created_at desc) where status = 'published';
 create index if not exists news_public_idx on public.news (published_on desc, created_at desc) where status = 'published';
 create index if not exists videos_public_idx on public.videos (published_at desc) where status = 'published';
@@ -516,10 +577,14 @@ revoke all on function public.claim_project_request(text) from public, anon, aut
 revoke all on function public.complete_project_request(text, boolean) from public, anon, authenticated;
 revoke all on function public.apply_saspay_payment(uuid, text, text, bigint, text, text, text)
   from public, anon, authenticated;
+revoke all on function public.claim_plan_download(uuid, text) from public, anon, authenticated;
+revoke all on function public.release_plan_download(uuid, text, timestamptz) from public, anon, authenticated;
 grant execute on function public.claim_project_request(text) to service_role;
 grant execute on function public.complete_project_request(text, boolean) to service_role;
 grant execute on function public.apply_saspay_payment(uuid, text, text, bigint, text, text, text)
   to service_role;
+grant execute on function public.claim_plan_download(uuid, text) to service_role;
+grant execute on function public.release_plan_download(uuid, text, timestamptz) to service_role;
 
 -- Policies are recreated below so this migration can safely be rerun.
 drop policy if exists "admins manage admin users" on public.admin_users;

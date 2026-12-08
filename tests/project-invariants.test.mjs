@@ -66,6 +66,34 @@ test('la commande payante est idempotente en base et validée côté serveur', a
   assert.match(browser, /client_request_id: currentOrderRequestId/);
 });
 
+test('les liens de plans payants sont uniques, non expirants avant clic et consommés atomiquement', async () => {
+  const [schema, migration, handler, page, downloadScript, manifestRaw] = await Promise.all([
+    source('supabase/schema.sql'),
+    source('supabase/migrations/20261205003500_one_time_plan_downloads.sql'),
+    source('lib/server/public-handlers.ts'),
+    source('page/plan-download.html'),
+    source('JS/plan-download.js'),
+    source('public/manus-routes.json'),
+  ]);
+  const manifest = JSON.parse(manifestRaw);
+  const statusHandler = handler.slice(handler.indexOf('async function checkOrderStatus'), handler.indexOf('async function downloadPlanOrder'));
+  assert.match(schema, /download_token_hash text/);
+  assert.match(schema, /downloaded_at timestamptz/);
+  assert.match(migration, /create or replace function public\.claim_plan_download/i);
+  assert.match(migration, /for update/i);
+  assert.match(migration, /revoke all on function public\.claim_plan_download/i);
+  assert.match(handler, /createHmac\('sha256', planDownloadSecret\(\)\)/);
+  assert.match(handler, /rpc\('claim_plan_download'/);
+  assert.match(handler, /rpc\('release_plan_download'/);
+  assert.match(statusHandler, /x-order-access-token/);
+  assert.match(statusHandler, /constantTimeTextEqual/);
+  assert.doesNotMatch(statusHandler, /createSignedUrl/);
+  assert.match(page, /n’expire pas avant son premier téléchargement/);
+  assert.match(downloadScript, /addEventListener\('submit'/);
+  assert.match(downloadScript, /fetch\('\/api\/plan-orders\/download'/);
+  assert.ok(manifest.routes.some((route) => route.path === '/page/plan-download.html'));
+});
+
 test('aucune référence active ni clé de l’ancien processeur n’est conservée dans le code ou le schéma courant', async () => {
   const candidates = await filesUnder(root);
   for (const file of candidates) {
@@ -81,7 +109,7 @@ test('les variables secrètes de l’exemple n’ont aucune valeur réelle', asy
   const env = await readFile(path.join(root, '.env.example'), 'utf8');
   for (const key of [
     'ADMIN_SESSION_SECRET', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
-    'SASPAY_API_KEY', 'SASPAY_WEBHOOK_SECRET', 'YOUTUBE_API_KEY',
+    'SASPAY_API_KEY', 'SASPAY_WEBHOOK_SECRET', 'PLAN_DOWNLOAD_SECRET', 'YOUTUBE_API_KEY',
     'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GMAIL_CLIENT_ID',
     'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN',
   ]) {
