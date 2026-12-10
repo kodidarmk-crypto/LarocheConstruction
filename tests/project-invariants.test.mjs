@@ -111,7 +111,8 @@ test('les variables secrètes de l’exemple n’ont aucune valeur réelle', asy
     'ADMIN_SESSION_SECRET', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
     'SASPAY_API_KEY', 'SASPAY_WEBHOOK_SECRET', 'PLAN_DOWNLOAD_SECRET', 'YOUTUBE_API_KEY',
     'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GMAIL_CLIENT_ID',
-    'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN',
+    'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'GOOGLE_SITE_VERIFICATION',
+    'BING_SITE_VERIFICATION', 'INDEXNOW_API_KEY',
   ]) {
     assert.match(env, new RegExp(`^${key}=$`, 'm'), `${key} doit rester vide dans .env.example`);
   }
@@ -171,7 +172,7 @@ test('la désinscription demande email et confirmation, et la politique y renvoi
   assert.match(script, /if \(token\) payload\.token = token/);
   assert.match(handlers, /email: emailSchema,[\s\S]*?confirmed: z\.literal\(true\)/);
   assert.match(handlers, /status: 'unsubscribed', unsubscribe_token_hash: null/);
-  assert.match(handlers, /Cette adresse email n’est pas enregistrée dans notre liste newsletter/);
+  assert.match(handlers, /Cette adresse email n’est pas enregistrée dans notre liste d’abonnés à la newsletter/);
   assert.match(handlers, /segments\[0\] === 'newsletter' && segments\[1\] === 'unsubscribe'/);
   assert.match(handlers, /Cliquez ici pour vous désinscrire de la newsletter Laroche Construction/);
   assert.match(privacy, /href="newsletter-unsubscribe\.html"/);
@@ -198,4 +199,47 @@ test('les headers de navigateur réduisent les risques XSS et d’intégration i
   assert.match(config, /object-src 'none'/);
   assert.match(config, /frame-ancestors 'self'/);
   assert.match(config, /poweredByHeader: false/);
+});
+
+
+test('les pages indexables ont des métadonnées distinctes et les parcours privés sont exclus du sitemap', async () => {
+  const pages = JSON.parse(await source('lib/seo-pages.json'));
+  const indexable = pages.filter((page) => page.indexable);
+  assert.equal(pages.length, 21);
+  assert.equal(indexable.length, 17);
+  assert.equal(new Set(pages.map((page) => page.path)).size, pages.length);
+  assert.equal(new Set(indexable.map((page) => page.title)).size, indexable.length);
+
+  for (const page of pages) {
+    assert.ok(page.title.length >= 30 && page.title.length <= 60, `longueur title invalide: ${page.path}`);
+    assert.ok(page.description.length >= 50 && page.description.length <= 160, `longueur description invalide: ${page.path}`);
+    const [html, published] = await Promise.all([source(page.file), source(`public/${page.file}`)]);
+    assert.equal(html, published, `${page.file} diffère de public/`);
+    assert.ok(html.includes(`<title>${page.title}</title>`), `title absent: ${page.path}`);
+    assert.ok(html.includes(`name="description" content="${page.description}"`), `description absente: ${page.path}`);
+    if (page.indexable) {
+      assert.match(html, /name="robots" content="index,follow/);
+      assert.match(html, /<h1\b/i, `H1 absent: ${page.path}`);
+    } else {
+      assert.match(html, /name="robots" content="noindex/);
+    }
+  }
+
+  for (const privatePath of ['/page/admin.html', '/page/news-detail.html', '/page/newsletter-unsubscribe.html', '/page/plan-download.html']) {
+    assert.ok(!indexable.some((page) => page.path === privatePath), `${privatePath} ne doit pas être dans le sitemap`);
+  }
+  const [sitemap, robots, generator, indexNow, handlers] = await Promise.all([
+    source('app/sitemap.ts'), source('app/robots.ts'), source('scripts/seo-build.mjs'),
+    source('lib/server/indexnow.ts'), source('lib/server/admin-handlers.ts'),
+  ]);
+  assert.match(sitemap, /filter\(\(page\) => page\.indexable\)/);
+  assert.match(sitemap, /new URL\(page\.path, origin\)/);
+  assert.match(robots, /disallow: \['\/api\/'\]/);
+  assert.match(robots, /sitemap: `\$\{origin\}\/sitemap\.xml`/);
+  assert.match(generator, /if \(production && !origin\)/);
+  assert.match(generator, /google-site-verification/);
+  assert.match(generator, /msvalidate\.01/);
+  assert.match(indexNow, /api\.indexnow\.org\/indexnow/);
+  assert.match(handlers, /await notifyIndexNow\(\['\/page\/news\.html'\]\)/);
+  assert.match(handlers, /await notifyIndexNow\(\['\/page\/plans\.html'\]\)/);
 });

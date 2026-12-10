@@ -101,7 +101,7 @@ Le projet cloud déjà rattaché à Laroche Construction est `irvpphhsljmhajxoas
 
 ### Utiliser ultérieurement la CLI pour pousser le schéma
 
-Le projet cloud possède six entrées de migration, tandis que l’archive initiale et le dépôt GitHub n’ont pas encore une baseline complète identique. La migration initiale divergente du ZIP n’est pas incluse dans le dépôt publié. **Ne lancez pas `supabase db push` sur le projet cloud.** Il faudra d’abord récupérer une baseline contrôlée (`supabase db pull --remote`), comparer chaque migration et relire le plan de déploiement. N’utilisez `supabase migration repair` que si le schéma réel correspond intégralement à la migration concernée.
+Le projet cloud possède six entrées de migration, tandis que l’ancienne archive locale et le dépôt GitHub n’ont pas une baseline complète identique. La migration initiale divergente de cette ancienne archive est exclue du dépôt et du ZIP mis à jour. **Ne lancez pas `supabase db push` sur le projet cloud.** Il faudra d’abord récupérer une baseline contrôlée (`supabase db pull --remote`), comparer chaque migration et relire le plan de déploiement. N’utilisez `supabase migration repair` que si le schéma réel correspond intégralement à la migration concernée.
 
 La base locale et le projet cloud sont séparés. Le seed ne contient que des statistiques neutres à zéro : il ne crée ni faux client ni faux achat. Les plans doivent être ajoutés par l’admin avec un vrai fichier PDF avant publication.
 
@@ -188,4 +188,8 @@ Quand les intégrations et le domaine seront terminés, envoyez le lien public e
 
 ## 11. Revue sécurité — 4 décembre 2026
 
-Le correctif XSS, les tests locaux et la migration cloud de moindre privilège sont consignés dans [`docs/security-review.md`](docs/security-review.md). La migration Supabase `20261204222016_harden_api_grants_and_public_functions` a retiré les droits d’écriture et `TRUNCATE` excessifs des rôles API, déplacé `citext` vers `extensions` et `is_admin()` vers `private`. Ne lancez pas la migration initiale divergente du ZIP sur la base cloud. Les secrets Vercel/SasPay et les tests de paiement sandbox restent à configurer.
+Le correctif XSS, les tests locaux et la migration cloud de moindre privilège sont consignés dans [`docs/security-review.md`](docs/security-review.md). La migration Supabase `20261204222016_harden_api_grants_and_public_functions` a retiré les droits d’écriture et `TRUNCATE` excessifs des rôles API, déplacé `citext` vers `extensions` et `is_admin()` vers `private`. Les anciennes copies de l’archive peuvent contenir une migration initiale divergente; ne l’appliquez pas à la base cloud. Le ZIP mis à jour l’exclut. Les secrets Vercel/SasPay et les tests de paiement sandbox restent à configurer.
+
+## 12. Référencement Google et Bing
+
+Les bases SEO sont intégrées au site. Pour relier le vrai domaine à Vercel, vérifier le site dans Google Search Console et Bing Webmaster Tools, soumettre le sitemap et activer IndexNow, suivez [`docs/guide-seo.md`](docs/guide-seo.md). L’indexation et la position dans les résultats restent à la décision des moteurs; aucune première place n’est garantie.

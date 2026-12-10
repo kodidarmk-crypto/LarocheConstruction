@@ -95,7 +95,7 @@
       if (result.status === 'paid') {
         if (result.download_url) showDownloadLink(result.download_url, 'Ouvrir mon lien de téléchargement unique', 'Paiement confirmé. ');
         else if (result.download_used) paymentReturnStatus.textContent = 'Le lien de téléchargement a déjà été utilisé. Contactez-nous si le fichier ne vous est pas parvenu.';
-        else paymentReturnStatus.textContent = 'Paiement confirmé. Votre lien de téléchargement personnel est en préparation; consultez aussi votre email.';
+        else paymentReturnStatus.textContent = 'Paiement confirmé. Votre lien de téléchargement personnel est en préparation ; consultez aussi votre email.';
         return;
       }
       if (result.status === 'failed' || result.status === 'cancelled') {
@@ -326,8 +326,8 @@
           const newsletterResult = await newsletterResponse.json().catch(() => ({}));
           if (!newsletterResponse.ok || newsletterResult.ok !== true) throw new Error('Newsletter subscription was not confirmed.');
           newsletterStatus.textContent = newsletterResult.email_sent
-            ? 'Votre consentement newsletter est enregistré; le lien de désinscription a été envoyé par email.'
-            : 'Votre consentement newsletter est enregistré; le lien de désinscription par email n’a pas pu être envoyé. Contactez-nous pour un retrait.';
+            ? 'Votre consentement à la newsletter est enregistré ; le lien de désinscription a été envoyé par email.'
+            : 'Votre consentement à la newsletter est enregistré ; le lien de désinscription par email n’a pas pu être envoyé. Contactez-nous pour un retrait.';
         }).catch(() => {
           newsletterStatus.textContent = 'Votre commande est indépendante de la newsletter ; votre inscription n’a pas pu être confirmée. Vous pourrez réessayer plus tard.';
         })

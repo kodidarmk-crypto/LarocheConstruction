@@ -470,6 +470,7 @@
 .inner-main-project{padding-top:92px}
 .project-workspace{display:grid;gap:8vw;grid-template-columns:1.35fr .65fr;padding:145px 10vw 100px}
 .project-quiz{background:var(--white);padding:42px}
+.project-page-title{color:var(--navy);font-size:clamp(28px,3vw,42px);line-height:1.12;margin:0 0 28px}
 .quiz-progress{
     align-items:center;
     color:var(--muted);
@@ -790,7 +791,7 @@
 .inner-main-plan{padding-top:92px}
 .inner-page-plan{background:var(--paper);min-height:100vh}
 .plans-filter{align-items:end;background:var(--white);display:grid;gap:35px;grid-template-columns:1fr 1.6fr;padding:70px 10vw 60px}
-.plans-filter h2{color:var(--navy);font-size:clamp(30px,3.5vw,52px);margin:0;max-width:520px}
+.plans-filter h1{color:var(--navy);font-size:clamp(30px,3.5vw,52px);margin:0;max-width:520px}
 .plans-filter form{align-items:end;display:grid;gap:14px}
 .plans-filter label{display:flex;flex-direction:column;gap:8px}
 .plans-filter label span{color:var(--navy);font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
@@ -1501,7 +1502,7 @@ button:disabled,
 
   /* Plans et configurateur : largeur disponible et contrôles tactiles. */
   .plans-filter { gap: 18px; padding: 38px 6vw; }
-  .plans-filter h2 { font-size: clamp(28px,7.5vw,38px); line-height: 1.12; }
+  .plans-filter h1 { font-size: clamp(28px,7.5vw,38px); line-height: 1.12; }
   .plans-filter form { grid-template-columns: 1fr; }
   .plans-filter button { justify-self: stretch; min-height: 48px; width: 100%; }
   .plans-filter-status { grid-column: 1; }

@@ -1,0 +1,149 @@
+[
+  {
+    "file": "index.html",
+    "path": "/",
+    "title": "Laroche Construction | Bâtir vos projets au Cameroun",
+    "description": "Laroche Construction réalise vos projets résidentiels, commerciaux et industriels au Cameroun. Découvrez nos services et échangez avec notre équipe.",
+    "indexable": true
+  },
+  {
+    "file": "page/services.html",
+    "path": "/page/services.html",
+    "title": "Services de construction au Cameroun | Laroche",
+    "description": "Découvrez les services de Laroche Construction : maisons, bâtiments commerciaux et industriels, génie civil, rénovation et gestion de projet.",
+    "indexable": true
+  },
+  {
+    "file": "page/process.html",
+    "path": "/page/process.html",
+    "title": "Notre méthode de construction | Laroche Construction",
+    "description": "Découvrez les étapes d’un projet de construction avec Laroche Construction, de l’étude des besoins au suivi des travaux et à la livraison.",
+    "indexable": true
+  },
+  {
+    "file": "page/realisations.html",
+    "path": "/page/realisations.html",
+    "title": "Réalisations de Laroche Construction à Douala",
+    "description": "Découvrez les réalisations et projets de Laroche Construction en construction, rénovation et génie civil à Douala et dans ses environs.",
+    "indexable": true
+  },
+  {
+    "file": "page/plans.html",
+    "path": "/page/plans.html",
+    "title": "Plans de maison et de bâtiment | Laroche Construction",
+    "description": "Parcourez les plans de maison et de bâtiment proposés par Laroche Construction. Filtrez les modèles et demandez des renseignements.",
+    "indexable": true
+  },
+  {
+    "file": "page/contact.html",
+    "path": "/page/contact.html",
+    "title": "Contacter Laroche Construction à Douala",
+    "description": "Parlez-nous de votre projet de construction, de rénovation ou de génie civil. Contactez Laroche Construction à Douala, au Cameroun.",
+    "indexable": true
+  },
+  {
+    "file": "page/project.html",
+    "path": "/page/project.html",
+    "title": "Parler de votre projet | Laroche Construction",
+    "description": "Présentez votre projet de construction à Laroche Construction et obtenez une première estimation indicative pour préparer la suite.",
+    "indexable": true
+  },
+  {
+    "file": "page/construction-commerciale.html",
+    "path": "/page/construction-commerciale.html",
+    "title": "Construction commerciale à Douala | Laroche",
+    "description": "Laroche Construction conçoit et réalise des espaces commerciaux adaptés à votre activité à Douala et dans les environs.",
+    "indexable": true
+  },
+  {
+    "file": "page/construction-industrielle.html",
+    "path": "/page/construction-industrielle.html",
+    "title": "Construction industrielle à Douala | Laroche",
+    "description": "Étudiez votre projet industriel avec Laroche Construction : conception, coordination des travaux et suivi jusqu’à la livraison.",
+    "indexable": true
+  },
+  {
+    "file": "page/genie-civil.html",
+    "path": "/page/genie-civil.html",
+    "title": "Génie civil à Douala | Laroche Construction",
+    "description": "Laroche Construction accompagne vos projets de génie civil et d’infrastructures à Douala et dans la région du Littoral.",
+    "indexable": true
+  },
+  {
+    "file": "page/gestion-projet.html",
+    "path": "/page/gestion-projet.html",
+    "title": "Gestion de projet de construction | Laroche",
+    "description": "Préparez et suivez votre projet de construction avec Laroche Construction : budget, coordination des travaux et étapes de livraison.",
+    "indexable": true
+  },
+  {
+    "file": "page/renovation.html",
+    "path": "/page/renovation.html",
+    "title": "Rénovation de bâtiments à Douala | Laroche",
+    "description": "Laroche Construction accompagne vos projets de rénovation et de remise à niveau de bâtiments résidentiels et professionnels à Douala.",
+    "indexable": true
+  },
+  {
+    "file": "page/service.html",
+    "path": "/page/service.html",
+    "title": "Construction de maisons à Douala | Laroche",
+    "description": "Découvrez le service de construction résidentielle de Laroche Construction pour préparer votre projet de maison à Douala et dans les environs.",
+    "indexable": true
+  },
+  {
+    "file": "page/news.html",
+    "path": "/page/news.html",
+    "title": "Actualités de Laroche Construction",
+    "description": "Suivez les actualités, projets et événements de Laroche Construction au Cameroun et découvrez les nouvelles de l’entreprise.",
+    "indexable": true
+  },
+  {
+    "file": "page/conditions-generales.html",
+    "path": "/page/conditions-generales.html",
+    "title": "Conditions générales | Laroche Construction",
+    "description": "Consultez les conditions générales applicables aux services et aux plans proposés par Laroche Construction.",
+    "indexable": true
+  },
+  {
+    "file": "page/cookies.html",
+    "path": "/page/cookies.html",
+    "title": "Politique des cookies | Laroche Construction",
+    "description": "Découvrez comment Laroche Construction utilise les cookies et comment gérer vos préférences sur le site.",
+    "indexable": true
+  },
+  {
+    "file": "page/politique-confidentialite.html",
+    "path": "/page/politique-confidentialite.html",
+    "title": "Politique de confidentialité | Laroche Construction",
+    "description": "Consultez les informations sur les données personnelles traitées par Laroche Construction et sur vos droits de désinscription.",
+    "indexable": true
+  },
+  {
+    "file": "page/admin.html",
+    "path": "/page/admin.html",
+    "title": "Administration | Laroche Construction",
+    "description": "Espace d’administration réservé à l’équipe de Laroche Construction.",
+    "indexable": false
+  },
+  {
+    "file": "page/news-detail.html",
+    "path": "/page/news-detail.html",
+    "title": "Article d’actualité | Laroche Construction",
+    "description": "Page de détail des actualités de Laroche Construction.",
+    "indexable": false
+  },
+  {
+    "file": "page/newsletter-unsubscribe.html",
+    "path": "/page/newsletter-unsubscribe.html",
+    "title": "Se désinscrire de la newsletter | Laroche Construction",
+    "description": "Gérez votre désinscription de la newsletter de Laroche Construction.",
+    "indexable": false
+  },
+  {
+    "file": "page/plan-download.html",
+    "path": "/page/plan-download.html",
+    "title": "Télécharger votre plan | Laroche Construction",
+    "description": "Page de téléchargement personnel d’un plan acheté auprès de Laroche Construction.",
+    "indexable": false
+  }
+]

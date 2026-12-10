@@ -186,7 +186,7 @@ async function unsubscribeNewsletter(request: NextRequest) {
   const { data: existing, error: lookupError } = await db.from('newsletter_subscribers')
     .select('status').eq('email', parsed.data.email).maybeSingle();
   if (lookupError) return errorJson('La désinscription est temporairement indisponible.', 503);
-  if (!existing) return errorJson('Cette adresse email n’est pas enregistrée dans notre liste newsletter.', 404);
+  if (!existing) return errorJson('Cette adresse email n’est pas enregistrée dans notre liste d’abonnés à la newsletter.', 404);
   if (existing.status === 'unsubscribed') return json({ ok: true, status: 'already_unsubscribed', message: 'Cette adresse est déjà désinscrite de la newsletter.' });
   return errorJson('Le lien de désinscription ne correspond pas à cette adresse email.', 404);
 }

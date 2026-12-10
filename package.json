@@ -11,7 +11,9 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --test",
+    "prebuild": "node scripts/seo-build.mjs",
+    "seo:generate": "node scripts/seo-build.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

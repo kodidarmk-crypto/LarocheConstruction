@@ -177,7 +177,7 @@
             ? result.newsletter?.status === 'subscribed'
               ? result.newsletter?.email_sent
                 ? 'La demande de devis a été transmise. Votre inscription est enregistrée et le lien de désinscription a été envoyé séparément par email.'
-                : 'La demande de devis a été transmise. Votre consentement newsletter est enregistré; le lien de désinscription par email n’a pas pu être envoyé. Contactez-nous pour un retrait.'
+                : 'La demande de devis a été transmise. Votre consentement à la newsletter est enregistré ; le lien de désinscription par email n’a pas pu être envoyé. Contactez-nous pour un retrait.'
               : 'La demande de devis a été transmise, mais l’inscription à la newsletter a échoué. Vous pouvez la réessayer séparément.'
             : 'La demande de devis a été transmise. Aucune inscription à la newsletter n’a été effectuée.';
           newsletterRetry.hidden = result.newsletter?.status !== 'failed';
@@ -232,14 +232,14 @@
       newsletterRetry.hidden = true;
       if (quoteWasSent) {
         leadConfirmation.querySelector('p').textContent = result.email_sent
-          ? 'La demande de devis a été transmise. Votre consentement newsletter est enregistré et le lien de désinscription a été envoyé par email.'
-          : 'La demande de devis a été transmise. Votre consentement newsletter est enregistré; le lien de désinscription par email n’a pas pu être envoyé. Contactez-nous pour un retrait.';
+          ? 'La demande de devis a été transmise. Votre consentement à la newsletter est enregistré et le lien de désinscription a été envoyé par email.'
+          : 'La demande de devis a été transmise. Votre consentement à la newsletter est enregistré ; le lien de désinscription par email n’a pas pu être envoyé. Contactez-nous pour un retrait.';
         leadStatus.textContent = '';
       } else {
         leadStatus.className = 'lead-status';
         leadStatus.textContent = result.email_sent
-          ? 'Votre consentement newsletter est enregistré et le lien de désinscription a été envoyé par email. Le statut du devis reste indépendant.'
-          : 'Votre consentement newsletter est enregistré, mais le lien de désinscription par email n’a pas pu être envoyé. Le statut du devis reste indépendant; contactez-nous pour un retrait.';
+          ? 'Votre consentement à la newsletter est enregistré et le lien de désinscription a été envoyé par email. Le statut du devis reste indépendant.'
+          : 'Votre consentement à la newsletter est enregistré, mais le lien de désinscription par email n’a pas pu être envoyé. Le statut du devis reste indépendant ; contactez-nous pour un retrait.';
       }
     } catch (error) {
       leadStatus.classList.add('is-error');

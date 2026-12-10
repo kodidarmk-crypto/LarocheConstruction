@@ -6,6 +6,7 @@ import { getAdminSession, requireAdmin, consumeRateLimit, errorJson, json, readF
 import { getSupabaseAdmin, getSupabasePublicKey } from '@/lib/server/supabase';
 import { listPublicVideos } from '@/lib/server/youtube';
 import { sendGmail } from '@/lib/server/integrations';
+import { notifyIndexNow } from '@/lib/server/indexnow';
 
 const loginSchema = z.object({ email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()), password: z.string().min(1).max(256), pin: z.string().regex(/^\d{6}$/) }).strict();
 const idSchema = z.string().uuid();
@@ -18,6 +19,15 @@ const DEFAULT_PROFILE = {
   address: 'Makepe, Douala, Cameroun',
   whatsapp: 'https://wa.me/237656708007',
 };
+
+function isPublicSiteUrlConfigured() {
+  try {
+    const url = new URL(process.env.SITE_URL || '');
+    return url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash && !['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function text(form: FormData, key: string, max = 1000) { return String(form.get(key) || '').trim().slice(0, max); }
 function safeDate(value: string) { return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null; }
@@ -91,7 +101,7 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
 
   if (route === 'newsletter/subscribers') {
     const { data, error } = await db.from('newsletter_subscribers').select('id,email,source,status,consented_at,created_at').order('created_at', { ascending: false }).limit(1000);
-    if (error) return errorJson('La liste newsletter est indisponible.', 503);
+    if (error) return errorJson('La liste des abonnés à la newsletter est indisponible.', 503);
     return json((data || []).map((item) => ({ ...item, createdAt: item.created_at })));
   }
 
@@ -126,6 +136,12 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
       telegram: { configured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) },
       gmail: { configured: Boolean(process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN && process.env.GMAIL_SENDER) },
       supabase: { configured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) },
+      seo: {
+        siteUrl: { configured: isPublicSiteUrlConfigured() },
+        google: { configured: Boolean(process.env.GOOGLE_SITE_VERIFICATION) },
+        bing: { configured: Boolean(process.env.BING_SITE_VERIFICATION) },
+        indexNow: { configured: Boolean(process.env.INDEXNOW_API_KEY) },
+      },
       mode: process.env.NODE_ENV === 'production' ? 'production' : 'local',
     });
   }
@@ -187,6 +203,7 @@ export async function handleAdminPut(request: NextRequest, segments: string[]) {
     if (!parsed.success) return errorJson('Statut d’actualité invalide.', 400);
     const { error } = await db.from('news').update({ status: parsed.data.status }).eq('id', id.data);
     if (error) return errorJson('Le statut de l’actualité n’a pas été modifié.', 503);
+    await notifyIndexNow(['/page/news.html']);
     return json({ ok: true });
   }
 
@@ -214,6 +231,7 @@ export async function handleAdminDelete(request: NextRequest, segments: string[]
     if (error) return errorJson('Ce plan ne peut pas être supprimé (il peut être lié à une commande).', 409);
     if (plan.cover_path) await db.storage.from('site-media').remove([plan.cover_path]);
     if (plan.pdf_path) await db.storage.from('plans-private').remove([plan.pdf_path]);
+    await notifyIndexNow(['/page/plans.html']);
     return json({ ok: true });
   }
   return errorJson('Route admin introuvable.', 404);
@@ -331,6 +349,7 @@ async function savePlan(request: NextRequest, adminUserId: string, id?: string) 
   if (result.error) return errorJson('Le plan n’a pas pu être enregistré.', 503);
   if (existing?.cover_path && coverPath !== existing.cover_path) await db.storage.from('site-media').remove([existing.cover_path]);
   if (existing?.pdf_path && pdfPath !== existing.pdf_path) await db.storage.from('plans-private').remove([existing.pdf_path]);
+  await notifyIndexNow(['/page/plans.html']);
   return json({ ok: true, id: result.data.id }, id ? 200 : 201);
 }
 
@@ -358,6 +377,7 @@ async function saveNews(request: NextRequest) {
     if (imagePath) await getSupabaseAdmin().storage.from('site-media').remove([imagePath]);
     return errorJson('L’actualité n’a pas pu être enregistrée.', 503);
   }
+  if (status === 'published') await notifyIndexNow(['/page/news.html']);
   return json({ ok: true, id: data.id }, 201);
 }
 

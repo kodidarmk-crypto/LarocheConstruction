@@ -1,4 +1,4 @@
-const dashboardConfig = { stats: [{ value: 0, suffix: '+', label: 'Projets réalisés' }, { value: 0, suffix: '+', label: "Années d'expérience" }, { value: 0, suffix: '+', label: 'Collaborateurs' }, { value: 0, suffix: '+', label: 'Villes couvertes' }, { value: 0, suffix: '+', label: 'Clients accompagnés' }] };
+const dashboardConfig = { stats: [{ value: 0, suffix: '+', label: 'Projets réalisés' }, { value: 0, suffix: '+', label: "Années d’expérience" }, { value: 0, suffix: '+', label: 'Collaborateurs' }, { value: 0, suffix: '+', label: 'Villes couvertes' }, { value: 0, suffix: '+', label: 'Clients accompagnés' }] };
 const header = document.querySelector('#site-header');
 const statsContainer = document.querySelector('#stats-grid');
 document.querySelectorAll('.nav-book, .header-cta, .hero-actions .button-gold, .footer-column a[href="#book"]').forEach(link => { link.childNodes[0].textContent = 'Commencer un projet '; });

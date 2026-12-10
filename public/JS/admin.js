@@ -124,6 +124,10 @@
         ['Telegram Bot API', data.telegram],
         ['Gmail API', data.gmail],
         ['Supabase / PostgreSQL', data.supabase],
+        ['Domaine canonique public', data.seo?.siteUrl],
+        ['Vérification Google Search Console', data.seo?.google],
+        ['Vérification Bing Webmaster Tools', data.seo?.bing],
+        ['Notifications IndexNow', data.seo?.indexNow],
       ];
       list.replaceChildren(...labels.map(([label, service]) => {
         const item = document.createElement('li');
