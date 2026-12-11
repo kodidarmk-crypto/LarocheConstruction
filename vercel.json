@@ -1,0 +1,332 @@
+{
+  "rewrites": [
+    {
+      "source": "/services",
+      "destination": "/page/services.html"
+    },
+    {
+      "source": "/methode",
+      "destination": "/page/process.html"
+    },
+    {
+      "source": "/realisations",
+      "destination": "/page/realisations.html"
+    },
+    {
+      "source": "/plans",
+      "destination": "/page/plans.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/page/contact.html"
+    },
+    {
+      "source": "/projet",
+      "destination": "/page/project.html"
+    },
+    {
+      "source": "/construction-commerciale",
+      "destination": "/page/construction-commerciale.html"
+    },
+    {
+      "source": "/construction-industrielle",
+      "destination": "/page/construction-industrielle.html"
+    },
+    {
+      "source": "/genie-civil",
+      "destination": "/page/genie-civil.html"
+    },
+    {
+      "source": "/gestion-projet",
+      "destination": "/page/gestion-projet.html"
+    },
+    {
+      "source": "/renovation",
+      "destination": "/page/renovation.html"
+    },
+    {
+      "source": "/construction-residentielle",
+      "destination": "/page/service.html"
+    },
+    {
+      "source": "/actualites",
+      "destination": "/page/news.html"
+    },
+    {
+      "source": "/actualite",
+      "destination": "/page/news-detail.html"
+    },
+    {
+      "source": "/conditions-generales",
+      "destination": "/page/conditions-generales.html"
+    },
+    {
+      "source": "/cookies",
+      "destination": "/page/cookies.html"
+    },
+    {
+      "source": "/confidentialite",
+      "destination": "/page/politique-confidentialite.html"
+    },
+    {
+      "source": "/desinscription",
+      "destination": "/page/newsletter-unsubscribe.html"
+    },
+    {
+      "source": "/telechargement-plan",
+      "destination": "/page/plan-download.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/page/admin.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/page/services.html",
+      "destination": "/services",
+      "permanent": true
+    },
+    {
+      "source": "/services.html",
+      "destination": "/services",
+      "permanent": true
+    },
+    {
+      "source": "/page/process.html",
+      "destination": "/methode",
+      "permanent": true
+    },
+    {
+      "source": "/methode.html",
+      "destination": "/methode",
+      "permanent": true
+    },
+    {
+      "source": "/process.html",
+      "destination": "/methode",
+      "permanent": true
+    },
+    {
+      "source": "/page/realisations.html",
+      "destination": "/realisations",
+      "permanent": true
+    },
+    {
+      "source": "/realisations.html",
+      "destination": "/realisations",
+      "permanent": true
+    },
+    {
+      "source": "/page/plans.html",
+      "destination": "/plans",
+      "permanent": true
+    },
+    {
+      "source": "/plans.html",
+      "destination": "/plans",
+      "permanent": true
+    },
+    {
+      "source": "/page/contact.html",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/contact.html",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/page/project.html",
+      "destination": "/projet",
+      "permanent": true
+    },
+    {
+      "source": "/projet.html",
+      "destination": "/projet",
+      "permanent": true
+    },
+    {
+      "source": "/project.html",
+      "destination": "/projet",
+      "permanent": true
+    },
+    {
+      "source": "/page/construction-commerciale.html",
+      "destination": "/construction-commerciale",
+      "permanent": true
+    },
+    {
+      "source": "/construction-commerciale.html",
+      "destination": "/construction-commerciale",
+      "permanent": true
+    },
+    {
+      "source": "/page/construction-industrielle.html",
+      "destination": "/construction-industrielle",
+      "permanent": true
+    },
+    {
+      "source": "/construction-industrielle.html",
+      "destination": "/construction-industrielle",
+      "permanent": true
+    },
+    {
+      "source": "/page/genie-civil.html",
+      "destination": "/genie-civil",
+      "permanent": true
+    },
+    {
+      "source": "/genie-civil.html",
+      "destination": "/genie-civil",
+      "permanent": true
+    },
+    {
+      "source": "/page/gestion-projet.html",
+      "destination": "/gestion-projet",
+      "permanent": true
+    },
+    {
+      "source": "/gestion-projet.html",
+      "destination": "/gestion-projet",
+      "permanent": true
+    },
+    {
+      "source": "/page/renovation.html",
+      "destination": "/renovation",
+      "permanent": true
+    },
+    {
+      "source": "/renovation.html",
+      "destination": "/renovation",
+      "permanent": true
+    },
+    {
+      "source": "/page/service.html",
+      "destination": "/construction-residentielle",
+      "permanent": true
+    },
+    {
+      "source": "/construction-residentielle.html",
+      "destination": "/construction-residentielle",
+      "permanent": true
+    },
+    {
+      "source": "/service.html",
+      "destination": "/construction-residentielle",
+      "permanent": true
+    },
+    {
+      "source": "/page/news.html",
+      "destination": "/actualites",
+      "permanent": true
+    },
+    {
+      "source": "/actualites.html",
+      "destination": "/actualites",
+      "permanent": true
+    },
+    {
+      "source": "/news.html",
+      "destination": "/actualites",
+      "permanent": true
+    },
+    {
+      "source": "/page/news-detail.html",
+      "destination": "/actualite",
+      "permanent": true
+    },
+    {
+      "source": "/actualite.html",
+      "destination": "/actualite",
+      "permanent": true
+    },
+    {
+      "source": "/news-detail.html",
+      "destination": "/actualite",
+      "permanent": true
+    },
+    {
+      "source": "/page/conditions-generales.html",
+      "destination": "/conditions-generales",
+      "permanent": true
+    },
+    {
+      "source": "/conditions-generales.html",
+      "destination": "/conditions-generales",
+      "permanent": true
+    },
+    {
+      "source": "/page/cookies.html",
+      "destination": "/cookies",
+      "permanent": true
+    },
+    {
+      "source": "/cookies.html",
+      "destination": "/cookies",
+      "permanent": true
+    },
+    {
+      "source": "/page/politique-confidentialite.html",
+      "destination": "/confidentialite",
+      "permanent": true
+    },
+    {
+      "source": "/confidentialite.html",
+      "destination": "/confidentialite",
+      "permanent": true
+    },
+    {
+      "source": "/politique-confidentialite.html",
+      "destination": "/confidentialite",
+      "permanent": true
+    },
+    {
+      "source": "/page/newsletter-unsubscribe.html",
+      "destination": "/desinscription",
+      "permanent": true
+    },
+    {
+      "source": "/desinscription.html",
+      "destination": "/desinscription",
+      "permanent": true
+    },
+    {
+      "source": "/newsletter-unsubscribe.html",
+      "destination": "/desinscription",
+      "permanent": true
+    },
+    {
+      "source": "/page/plan-download.html",
+      "destination": "/telechargement-plan",
+      "permanent": true
+    },
+    {
+      "source": "/telechargement-plan.html",
+      "destination": "/telechargement-plan",
+      "permanent": true
+    },
+    {
+      "source": "/plan-download.html",
+      "destination": "/telechargement-plan",
+      "permanent": true
+    },
+    {
+      "source": "/page/admin.html",
+      "destination": "/admin",
+      "permanent": true
+    },
+    {
+      "source": "/admin.html",
+      "destination": "/admin",
+      "permanent": true
+    }
+  ],
+  "$schema": "https://openapi.vercel.sh/vercel.json"
+}
