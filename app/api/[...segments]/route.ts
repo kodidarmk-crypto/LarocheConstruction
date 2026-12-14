@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { handleAdminDelete, handleAdminGet, handleAdminPost, handleAdminPut } from '@/lib/server/admin-handlers';
 import { handlePublicGet, handlePublicPost } from '@/lib/server/public-handlers';
-import { errorJson, sameOrigin } from '@/lib/server/security';
+import { errorJson, json, sameOrigin } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,8 @@ async function route(request: NextRequest, context: RouteContext, method: 'GET' 
     const isSaspayWebhook = method === 'POST' && segments.length === 2 && segments[0] === 'webhooks' && segments[1] === 'saspay';
     if (method !== 'GET' && !isSaspayWebhook && !sameOrigin(request)) return errorJson('Origine de requête refusée.', 403);
     const isAdmin = segments[0] === 'admin';
+        // Vérification d'accessibilité du webhook : ne traite aucune donnée, la signature reste exigée en POST.
+    if (method === 'GET' && segments.length === 2 && segments[0] === 'webhooks' && segments[1] === 'saspay') return json({ ok: true });
     if (method === 'GET') return isAdmin ? handleAdminGet(request, segments.slice(1)) : handlePublicGet(request, segments);
     if (method === 'POST') return isAdmin ? handleAdminPost(request, segments.slice(1)) : handlePublicPost(request, segments);
     if (method === 'PUT') return isAdmin ? handleAdminPut(request, segments.slice(1)) : errorJson('Route introuvable.', 404);
