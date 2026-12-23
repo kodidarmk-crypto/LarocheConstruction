@@ -5,6 +5,19 @@
 
   const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
   const normalizeImagePath = (value = '') => String(value).replace(/(^|\/)image\//gi, '$1Images/');
+  const imageFor = (item) => {
+    const source = [item.image, item.imageUrl, item.image_path]
+      .find((value) => typeof value === 'string' && value.trim());
+    const image = typeof source === 'string' && source.trim().toLowerCase() !== 'image' ? source.trim() : defaultImage;
+    return normalizeImagePath(image);
+  };
+  const bindImageFallbacks = (container) => {
+    container.querySelectorAll('img[data-fallback-src]').forEach((image) => {
+      image.addEventListener('error', () => {
+        if (image.getAttribute('src') !== image.dataset.fallbackSrc) image.src = image.dataset.fallbackSrc;
+      }, { once: true });
+    });
+  };
   const formatDate = (value) => {
     if (!value) return '';
     const date = new Date(value);
@@ -27,10 +40,10 @@
 
         if (published.length > 0) {
           homeGrid.innerHTML = published.map((item) => {
-            const img = normalizeImagePath(item.image_path || item.image || item.imageUrl || defaultImage);
+            const img = imageFor(item);
             const dateStr = formatDate(item.published_on || item.publishedAt || item.created_at);
             return `<article class="news-card">
-              <img src="${escapeHtml(img)}" alt="${escapeHtml(item.title || 'Actualité')}">
+              <img src="${escapeHtml(img)}" data-fallback-src="${escapeHtml(defaultImage)}" alt="${escapeHtml(item.title || 'Actualité')}">
               <div>
                 <p class="news-meta">${escapeHtml(item.category || 'ACTUALITÉS')} ${dateStr ? `<span>—</span> ${dateStr}` : ''}</p>
                 <h3>${escapeHtml(item.title || '')}</h3>
@@ -38,6 +51,7 @@
               </div>
             </article>`;
           }).join('');
+          bindImageFallbacks(homeGrid);
           if (homeEmpty) homeEmpty.classList.add('is-hidden');
         } else {
           homeGrid.innerHTML = '';
@@ -92,11 +106,11 @@
 
     if (empty) empty.classList.add('is-hidden');
     grid.innerHTML = pageItems.map((item) => {
-      const img = normalizeImagePath(item.image_path || item.image || item.imageUrl || defaultImage);
+      const img = imageFor(item);
       const dateStr = formatDate(item.published_on || item.publishedAt || item.created_at);
       const excerpt = item.summary || (item.content ? item.content.slice(0, 140) + '...' : '');
       return `<article class="news-card">
-        <img src="${escapeHtml(img)}" alt="${escapeHtml(item.title || 'Actualité Laroche Construction')}">
+        <img src="${escapeHtml(img)}" data-fallback-src="${escapeHtml(defaultImage)}" alt="${escapeHtml(item.title || 'Actualité Laroche Construction')}">
         <div>
           <p class="news-meta">${escapeHtml(item.category || 'ACTUALITÉS')} ${dateStr ? `<span>—</span> ${dateStr}` : ''}</p>
           <h3>${escapeHtml(item.title || '')}</h3>
@@ -105,6 +119,7 @@
         </div>
       </article>`;
     }).join('');
+    bindImageFallbacks(grid);
 
     // Pagination controls: < 1 2 3 ... 99 >
     if (pagination) {

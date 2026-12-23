@@ -86,7 +86,7 @@
   {
     "file": "page/service.html",
     "path": "/construction-residentielle",
-    "title": "Construction de maisons à Douala | Laroche",
+    "title": "Construction résidentielle | Laroche",
     "description": "Découvrez le service de construction résidentielle de Laroche Construction pour préparer votre projet de maison à Douala et dans les environs.",
     "indexable": true
   },
@@ -120,7 +120,7 @@
   },
   {
     "file": "page/admin.html",
-    "path": "/admin",
+    "path": "/688760026",
     "title": "Administration | Laroche Construction",
     "description": "Espace d’administration réservé à l’équipe de Laroche Construction.",
     "indexable": false

@@ -55,7 +55,7 @@ Lancer ensuite :
 npm run dev
 ```
 
-Ouvrez `http://localhost:3000`. Les routes utiles sont `/`, `/page/plans.html`, `/page/project.html` et `/page/admin.html`. **`supabase db reset` supprime les données locales et rejoue toutes les migrations**; la branche actuelle n’est pas une baseline CLI validée, donc n’utilisez cette commande que sur une base jetable après réconciliation. Ne la pointez jamais sur les données de production.
+Ouvrez `http://localhost:3000`. Les routes utiles sont `/`, `/plans`, `/projet` et `/688760026` pour l’administration. Le chemin non standard n’est pas une protection d’accès : l’authentification serveur, le PIN et la limitation des tentatives restent indispensables. **`supabase db reset` supprime les données locales et rejoue toutes les migrations**; la branche actuelle n’est pas une baseline CLI validée, donc n’utilisez cette commande que sur une base jetable après réconciliation. Ne la pointez jamais sur les données de production.
 
 ### Réinitialiser un PIN local
 
@@ -76,16 +76,18 @@ Connectez-vous à Supabase Studio et rejouez la seconde requête ci-dessus avec 
 | `SASPAY_API_BASE_URL` | En test : `https://sandbox-api.saspay.me/api/v1`; en production : `https://api.saspay.me/api/v1`. | Paiements |
 | `SASPAY_WEBHOOK_SECRET` | Secret configuré pour le webhook; la signature est vérifiée par le backend. | Webhooks |
 | `PLAN_DOWNLOAD_SECRET` | Secret aléatoire dédié de 32 octets minimum pour créer des liens HMAC personnels. Ne pas le changer tant que des liens inutilisés existent. | Oui pour les commandes payantes |
-| `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` | Clé restreinte à YouTube Data API v3 et ID exact de la chaîne. | Vidéos dynamiques |
+| `YOUTUBE_CHANNEL_ID` | ID exact de la chaîne publique lue via son flux RSS; aucune clé API YouTube n’est requise. | Vidéos dynamiques |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Bot et chat de notification des demandes. | Notification Telegram |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` | OAuth et identité d’envoi Gmail côté serveur. | Courriels |
 | `LEADS_NOTIFICATION_EMAIL` | Adresse de l’équipe recevant les demandes. | Optionnel si Telegram est opérationnel |
 
 Configurez des valeurs séparées pour local, preview et production. Ne copiez pas les clés locales vers Vercel.
 
-Les formulaires de projet et de commande n’inscrivent une adresse à la newsletter qu’après un consentement explicite. La confirmation par email est envoyée si Gmail est configuré. Le formulaire `/page/newsletter-unsubscribe.html` demande l’adresse et une case de confirmation; les liens email conservent aussi un jeton individuel. La politique de confidentialité renvoie à ce formulaire. Le mode sans jeton, demandé pour le lien public de la politique, peut désinscrire une adresse saisie par un tiers; la route est limitée en fréquence. Aucun envoi groupé d’actualités n’est encore implémenté.
+Les formulaires de projet et de commande n’inscrivent une adresse à la newsletter qu’après un consentement explicite. La confirmation par email est envoyée si Gmail est configuré. La désinscription exige le lien personnel avec jeton envoyé à l’abonné; le formulaire public sans jeton explique comment retrouver ce lien ou contacter l’équipe. Aucun envoi groupé d’actualités n’est encore implémenté.
 
 Les commandes payantes utilisent un lien de téléchargement unique par commande. L’email et la page de retour ouvrent `/page/plan-download.html`; ouvrir cette page ne consomme pas le lien, seul le clic sur « Télécharger le plan » le fait. Le jeton ne contient pas de date d’expiration et son hash est conservé dans `plan_orders`; une fonction SQL réserve le téléchargement une seule fois. Le serveur transmet le PDF depuis le bucket privé au lieu d’exposer un lien Supabase réutilisable. Une erreur de lecture du stockage libère la réservation; une coupure réseau après celle-ci peut nécessiter une aide du support. Le secret `PLAN_DOWNLOAD_SECRET` doit être défini dans chaque environnement; le changer invalide les liens non utilisés déjà envoyés.
+
+Dans le catalogue, cliquer sur l’image d’un plan affiche son PDF dans un aperçu avec un lien signé valable cinq minutes; le chemin du fichier privé n’est pas exposé dans la liste publique. Le bouton du prix ouvre le formulaire de commande. Le serveur relit le prix dans Supabase, crée la commande, puis initialise le checkout hébergé SasPay.
 
 Le backend impose le bucket privé `plans-private`, le bucket média public `site-media`, le pays de paiement `CM` et la devise `XAF`; ces paramètres de sécurité et de catalogue ne sont pas modifiables au moyen de variables d’environnement.
 
@@ -119,11 +121,9 @@ L’intégration utilise le checkout hébergé officiel; le montant est toujours
 
 Documentation officielle : [introduction](https://docs.saspay.me/api-reference/introduction), [checkout](https://docs.saspay.me/api-reference/payments/checkout-create), [statut checkout](https://docs.saspay.me/api-reference/payments/checkout-status), [vérification](https://docs.saspay.me/api-reference/payments/verify), [webhooks](https://docs.saspay.me/api-reference/webhooks), [pays et réseaux](https://docs.saspay.me/api-reference/reference/formats).
 
-### YouTube Data API v3
+### Chaîne YouTube
 
-Dans Google Cloud Console, créez un projet, activez **YouTube Data API v3**, créez une clé API et restreignez-la à cette API. Elle reste dans `YOUTUBE_API_KEY` côté serveur. Vérifiez l’ID exact de la chaîne avant de le publier; le nom d’entreprise ne suffit pas à confirmer la bonne chaîne. La lecture est mise en cache côté serveur afin de limiter le quota. Les vidéos intégrées utilisent YouTube, dont les propres échanges réseau et règles de confidentialité s’appliquent.
-
-Documentation : [authentification](https://developers.google.com/youtube/v3/guides/authentication), [playlist d’imports](https://developers.google.com/youtube/v3/docs/playlistItems/list), [quota](https://developers.google.com/youtube/v3/determine_quota_cost), [politiques API](https://developers.google.com/youtube/terms/developer-policies).
+Les réalisations sont lues depuis le flux RSS public de la chaîne configurée avec `YOUTUBE_CHANNEL_ID`; aucune clé API YouTube n’est utilisée. La page vérifie les changements toutes les cinq secondes et le cache serveur expire au même intervalle. YouTube contrôle toutefois le moment où son flux reflète une publication ou une suppression; il ne s’agit pas d’une garantie de propagation en cinq secondes. Le flux RSS expose les entrées récentes (généralement jusqu’à 15), contrairement à un catalogue exhaustif. Les vidéos intégrées utilisent YouTube, dont les propres échanges réseau et règles de confidentialité s’appliquent.
 
 ### Telegram Bot API
 

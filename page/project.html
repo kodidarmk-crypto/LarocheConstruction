@@ -74,7 +74,7 @@
             <label><span>Nom</span><input type="text" name="lastName" autocomplete="family-name" required></label>
             <label><span>Prénom</span><input type="text" name="firstName" autocomplete="given-name" required></label>
             <label><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
-            <label><span>Contact téléphonique</span><input type="tel" name="phone" autocomplete="tel" required></label>
+            <label><span>Contact téléphonique</span><input type="tel" name="phone" autocomplete="tel" inputmode="tel" pattern="(?=(?:\D*\d){7,15}\D*$)\+?[0-9\s\(\)\.\-]{7,24}" title="Saisissez 7 à 15 chiffres, avec éventuellement l’indicatif pays." maxlength="24" placeholder="+237 6XX XX XX XX" required></label>
             <label class="lead-budget"><span>Budget envisagé (FCFA)</span><input type="number" name="budget" id="project-budget" min="0" step="10000" required></label>
           </div>
           <label class="lead-consent">
@@ -83,6 +83,7 @@
           </label>
           <p class="lead-status" id="lead-status" role="status" aria-live="polite"></p>
           <div class="lead-confirmation is-hidden" id="lead-confirmation">
+            <div class="lead-confirmation-brand"><img src="../Images/Screenshot_20260904_142806_Drive.jpg" alt="Logo Laroche Construction"><span>LAROCHE CONSTRUCTION</span></div>
             <h3>Votre demande a été transmise à Laroche Construction.</h3>
             <p></p>
             <button class="button button-gold" type="button" id="choose-plan">Choisir un plan qui me convient <span>↗</span></button>
@@ -96,6 +97,7 @@
     <section class="plan-results is-hidden" id="plan-results"><div><p class="eyebrow">PLANS SUGGÉRÉS</p><h2>Des plans qui peuvent vous correspondre.</h2><p>La lecture de la fiche est libre. Le téléchargement du plan complet est envoyé par email après paiement.</p></div><div class="plan-result-grid" id="project-plan-results"></div></section>
   </main>
   <script src="../JS/site-navigation.js"></script>
+  <script src="../JS/plan-options.js"></script>
   <script src="../JS/project.js"></script>
 </body>
 </html>

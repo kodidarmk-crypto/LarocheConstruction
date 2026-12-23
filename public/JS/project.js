@@ -1,6 +1,5 @@
 (() => {
   const form = document.querySelector('#project-quiz');
-  const normalizeImagePath = (value = '') => String(value).replace(/(^|\/)image\//gi, '$1Images/');
   const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
   if (!form) return;
   const steps = [...form.querySelectorAll('.quiz-step')];
@@ -9,11 +8,9 @@
   const progressBar = document.querySelector('#quiz-progress-bar');
   const stepLabel = document.querySelector('#quiz-step-label');
   const summary = document.querySelector('#project-summary');
-  const results = document.querySelector('#plan-results');
   const leadStatus = document.querySelector('#lead-status');
   const leadConfirmation = document.querySelector('#lead-confirmation');
   const choosePlan = document.querySelector('#choose-plan');
-  const projectPlanResults = document.querySelector('#project-plan-results');
   const newsletterConsent = document.querySelector('#project-newsletter-consent');
   const newsletterRetry = document.querySelector('#newsletter-retry');
   const budgetInput = document.querySelector('#project-budget');
@@ -21,72 +18,26 @@
   let currentStep = 0;
   let currentBudget = 0;
   let quoteWasSent = false;
+  const planOptions = window.LAROCHE_PLAN_OPTIONS;
   const baseBudget = { residential: 18000000, commercial: 30000000, industrial: 45000000, renovation: 12000000, civil: 28000000, management: 8000000 };
   const surfaceFactor = { 'under-100': 0, '100-200': 8000000, '200-300': 19000000, 'over-300': 32000000 };
   const finishFactor = { essential: 0, comfort: 9000000, premium: 22000000 };
   const locationFactor = { douala: 0, 'other-cameroon': 3500000, other: 9000000 };
-  const serviceParameters = {
-    residential: {
-      title: 'Paramétrez votre résidence',
-      help: 'Précisez les pièces essentielles de votre future maison.',
-      groups: [
-        ['bedrooms', 'Nombre de chambres', [['1-2', '1 à 2 chambres', 0], ['3', '3 chambres', 2000000], ['4-plus', '4 chambres ou plus', 5000000]]],
-        ['bathrooms', 'Nombre de douches / toilettes', [['1-2', '1 à 2', 0], ['3', '3', 1500000], ['4-plus', '4 ou plus', 3000000]]],
-        ['main-room', 'Pièce principale', [['living', 'Séjour / salon', 0], ['living-dining', 'Séjour et salle à manger', 1500000], ['open-plan', 'Grande pièce ouverte', 3000000]]]
-      ]
-    },
-    commercial: {
-      title: 'Paramétrez votre bâtiment commercial',
-      help: 'Décrivez l’usage et l’organisation de votre espace professionnel.',
-      groups: [
-        ['activity', 'Type d’activité', [['office', 'Bureaux', 0], ['retail', 'Commerce / boutique', 2500000], ['hospitality', 'Restaurant / hôtellerie', 5000000]]],
-        ['commercial-levels', 'Nombre de niveaux', [['one', 'Un niveau', 0], ['two', 'Deux niveaux', 4000000], ['multi', 'Trois niveaux ou plus', 9000000]]],
-        ['parking', 'Stationnement', [['none', 'Sans parking dédié', 0], ['standard', 'Parking standard', 1500000], ['large', 'Parking important', 4000000]]]
-      ]
-    },
-    industrial: {
-      title: 'Paramétrez votre projet industriel',
-      help: 'Indiquez les grandes contraintes de votre site industriel.',
-      groups: [
-        ['industrial-use', 'Type de bâtiment', [['warehouse', 'Entrepôt / stockage', 0], ['workshop', 'Atelier / production', 6000000], ['technical', 'Bâtiment technique', 10000000]]],
-        ['industrial-levels', 'Organisation', [['single', 'Plain-pied', 0], ['mixed', 'Niveaux ou mezzanine', 7000000]]],
-        ['industrial-constraint', 'Contrainte principale', [['structure', 'Structure et portée', 3000000], ['logistics', 'Flux et logistique', 5000000], ['security', 'Sécurité et normes', 6000000]]]
-      ]
-    },
-    renovation: {
-      title: 'Paramétrez votre rénovation',
-      help: 'Précisez le bâtiment existant et l’ampleur des travaux.',
-      groups: [
-        ['renovation-building', 'Bâtiment à rénover', [['house', 'Maison / villa', 0], ['apartment', 'Appartement', 1500000], ['commercial-building', 'Local commercial', 3500000]]],
-        ['renovation-scope', 'Nature des travaux', [['interior', 'Intérieur uniquement', 0], ['complete', 'Intérieur et extérieur', 5000000], ['extension', 'Extension ou redistribution', 9000000]]],
-        ['renovation-state', 'État du bâtiment', [['light', 'Rénovation légère', 0], ['heavy', 'Rénovation lourde', 7000000]]]
-      ]
-    },
-    civil: {
-      title: 'Paramétrez votre projet de génie civil',
-      help: 'Décrivez l’infrastructure et les travaux à prévoir.',
-      groups: [
-        ['civil-work', 'Type d’ouvrage', [['foundation', 'Fondations / terrassement', 0], ['road', 'Route / voirie', 7000000], ['network', 'Réseaux / assainissement', 5000000]]],
-        ['civil-terrain', 'Nature du terrain', [['accessible', 'Terrain accessible', 0], ['difficult', 'Terrain difficile', 6000000]]],
-        ['civil-scale', 'Échelle du projet', [['local', 'Projet local', 0], ['large', 'Projet d’envergure', 10000000]]]
-      ]
-    },
-    management: {
-      title: 'Paramétrez votre mission de gestion',
-      help: 'Indiquez le niveau d’accompagnement dont vous avez besoin.',
-      groups: [
-        ['management-mission', 'Mission principale', [['planning', 'Planification et budget', 0], ['coordination', 'Coordination des équipes', 2500000], ['complete', 'Pilotage complet', 5000000]]],
-        ['management-phase', 'État d’avancement', [['idea', 'Projet au stade de l’idée', 0], ['studies', 'Études déjà engagées', 1500000], ['construction', 'Travaux en cours', 3000000]]]
-      ]
-    }
-  };
 
   function selected(name) { return form.querySelector(`input[name="${name}"]:checked`); }
   function renderParameters(type) {
-    const config = serviceParameters[type] || serviceParameters.residential;
-    document.querySelector('#parameters-title').textContent = config.title;
-    document.querySelector('#parameters-help').textContent = config.help;
-    document.querySelector('#parameter-groups').innerHTML = config.groups.map(([name, label, options]) => `<div class="parameter-group"><h3>${label}</h3><div class="quiz-options compact">${options.map(([value, text, cost], index) => `<label><input type="radio" name="${name}" value="${value}" data-cost="${cost}" ${index === 0 ? 'required' : ''}><span>${text}</span></label>`).join('')}</div></div>`).join('');
+    const config = planOptions.types[type] || planOptions.types.residential;
+    const titles = {
+      residential: ['Paramétrez votre résidence', 'Précisez les pièces essentielles de votre future maison.'],
+      commercial: ['Paramétrez votre bâtiment commercial', 'Décrivez l’usage et l’organisation de votre espace professionnel.'],
+      industrial: ['Paramétrez votre projet industriel', 'Indiquez les grandes contraintes de votre site industriel.'],
+      renovation: ['Paramétrez votre rénovation', 'Précisez le bâtiment existant et l’ampleur des travaux.'],
+      civil: ['Paramétrez votre projet de génie civil', 'Décrivez l’infrastructure et les travaux à prévoir.'],
+      management: ['Paramétrez votre mission de gestion', 'Indiquez le niveau d’accompagnement dont vous avez besoin.']
+    };
+    document.querySelector('#parameters-title').textContent = titles[type]?.[0] || titles.residential[0];
+    document.querySelector('#parameters-help').textContent = titles[type]?.[1] || titles.residential[1];
+    document.querySelector('#parameter-groups').innerHTML = config.groups.map(({ name, label, options }) => `<div class="parameter-group"><h3>${label}</h3><div class="quiz-options compact">${options.map(({ value, label: optionLabel, cost }, index) => `<label><input type="radio" name="${name}" value="${value}" data-cost="${cost}" ${index === 0 ? 'required' : ''}><span>${optionLabel}</span></label>`).join('')}</div></div>`).join('');
   }
   function hasStepSelection(step) {
     if (step.dataset.step === '3') return [...step.querySelectorAll('.parameter-group')].every(group => group.querySelector(':checked'));
@@ -135,21 +86,6 @@
     if (!response.ok && !result.quote) throw new Error(`Erreur serveur (${response.status})`);
     return result;
   }
-  async function renderSuggestedPlans() {
-    const type = selected('type')?.value;
-    const surface = selected('surface')?.value;
-    try {
-      const response = await fetch('/api/public/plans');
-      if (!response.ok) throw new Error(`Impossible de charger les plans (${response.status}).`);
-      const plans = (await response.json()).filter((plan) => plan.status !== 'hidden' && (!type || plan.type === type) && (!plan.surfaces || String(plan.surfaces).split(' ').includes(surface))).sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
-      projectPlanResults.innerHTML = plans.map((plan) => `<article class="plan-result-card"><img class="plan-result-image" src="${escapeHtml(normalizeImagePath(plan.coverUrl || '../Images/Screenshot_20260904_142806_Drive.jpg'))}" alt="Aperçu de ${escapeHtml(plan.name || '')}"><p class="eyebrow">${escapeHtml(plan.category || plan.type || 'PLAN')}</p><h3>${escapeHtml(plan.name || '')}</h3><p>${escapeHtml(plan.description || '')}</p><div class="plan-result-actions"><a href="plans.html" class="text-link dark">Voir le plan <span>↗</span></a><strong>${Number(plan.price || 0).toLocaleString('fr-FR')} FCFA</strong></div></article>`).join('');
-      return plans.length > 0;
-    } catch (error) {
-      projectPlanResults.innerHTML = '';
-      console.error('Suggestions de plans indisponibles :', error);
-      return false;
-    }
-  }
   next.addEventListener('click', async () => {
     if (!hasStepSelection(steps[currentStep])) {
       steps[currentStep].classList.add('has-error');
@@ -185,9 +121,12 @@
           leadConfirmation.classList.remove('is-hidden');
           quizActions.classList.add('is-hidden');
         } else if (result.quote?.status === 'processing') {
-          leadStatus.classList.add('is-error');
+          leadConfirmation.querySelector('h3').textContent = 'Votre demande a bien été enregistrée.';
+          leadConfirmation.querySelector('p').textContent = 'Vos réponses ont été enregistrées. La notification à notre équipe est en cours de vérification ; contactez-nous si vous ne recevez pas de retour.';
           newsletterRetry.hidden = result.newsletter?.status !== 'failed';
-          leadStatus.textContent = 'La demande a été enregistrée, mais sa notification à l’équipe n’a pas été confirmée. Contactez-nous avant de renvoyer le formulaire afin d’éviter un doublon.';
+          leadStatus.textContent = '';
+          leadConfirmation.classList.remove('is-hidden');
+          quizActions.classList.add('is-hidden');
         } else {
           leadStatus.classList.add('is-error');
           newsletterRetry.hidden = result.newsletter?.status !== 'failed';
@@ -209,12 +148,15 @@
   });
   previous.addEventListener('click', () => showStep(Math.max(0, currentStep - 1)));
   form.querySelectorAll('input[name="type"]').forEach((input) => input.addEventListener('change', () => renderParameters(input.value)));
-  choosePlan.addEventListener('click', async () => {
-    results.classList.add('is-hidden');
-    if (await renderSuggestedPlans()) {
-      results.classList.remove('is-hidden');
-      results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  choosePlan.addEventListener('click', () => {
+    const type = selected('type')?.value || '';
+    const params = new URLSearchParams();
+    const filterNames = ['type', 'surface', 'finish', 'location', ...(planOptions.types[type]?.groups || []).map(({ name }) => name)];
+    for (const name of filterNames) {
+      const answer = selected(name);
+      if (answer) params.set(name, answer.value);
     }
+    window.location.assign(`/plans?${params.toString()}`);
   });
   newsletterRetry.addEventListener('click', async () => {
     newsletterRetry.disabled = true;

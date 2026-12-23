@@ -1,0 +1,139 @@
+AUDIT DES ANOMALIES - LAROCHE CONSTRUCTION
+
+Ce fichier distingue les corrections effectuees des points qui restent a valider.
+Les constats d'environnement local ne sont pas presentes comme des defauts confirmes
+du code de production.
+
+CORRECTIONS EFFECTUEES
+
+1. [Corrige - securite] Desinscription newsletter sans preuve de controle
+   - La route acceptait une adresse et une confirmation sans jeton, permettant a un
+     tiers de desinscrire un abonne.
+   - Le serveur exige maintenant le jeton personnel recu par email, compare son hash
+     et invalide le jeton apres usage. Les liens invalides ou reutilises sont refuses.
+
+2. [Corrige - plans/paiement] Apercu des plans et parcours de commande
+   - Le clic sur l'image utilise un lien signe temporaire pour un PDF prive publie.
+     L'aperçu reste distinct du telechargement achete.
+   - Le bouton du prix ouvre un formulaire avec le logo. Le serveur lit le prix depuis
+     Supabase et initialise SasPay; le prix et le nom du plan envoyes par le navigateur
+     ne font pas autorite.
+   - Les commandes ont un identifiant idempotent; statut, webhook signe et telechargement
+     protege sont traites cote serveur.
+
+3. [Corrige - contenu publie] Page de service desynchronisee
+   - Le titre de page/service.html ne correspondait pas a celui de public/page/service.html
+     et du manifeste SEO. Les copies sont synchronisees.
+
+4. [Corrige - mobile] Texte de l'accueil superpose au portrait
+   - Sur petit ecran, le titre et les boutons s'etendaient sur le visage, avec un contraste
+     insuffisant. Le recadrage, la largeur du bloc et le degrade sombre ont ete ajustes.
+     Le texte principal n'est plus masque par l'animation de revelation au premier affichage.
+
+5. [Corrige - formulaires] Validation des numeros de telephone
+   - Les formulaires de projet et de commande acceptaient des valeurs trop courtes ou
+     non numeriques. Le navigateur et le serveur exigent maintenant 7 a 15 chiffres,
+     avec espaces, parentheses, tirets et indicatif international facultatifs.
+
+6. [Corrige - affichage des statistiques] Valeurs zero trompeuses
+   - En cas d'indisponibilite de l'API, l'accueil affichait des statistiques a 0+. Les
+     valeurs non configurees ou indisponibles sont maintenant affichees comme inconnues
+     et l'erreur est journalisee; l'API signale egalement l'absence de configuration.
+
+7. [Corrige - API de configuration] Erreurs de lecture masquees
+   - L'API des parametres sociaux renvoyait un objet vide en cas d'erreur Supabase,
+     ce qui ressemblait a une reponse reussie. Elle renvoie maintenant une erreur 503;
+     l'interface journalise l'echec et garde ses liens par defaut.
+
+8. [Corrige - actualites] Image de couverture absente des cartes
+   - Les cartes utilisaient le chemin Storage brut au lieu de l'URL publique resolue;
+     elles utilisent maintenant l'URL publique et un visuel de secours en cas d'erreur.
+
+9. [Corrige - reseaux sociaux] Traces SVG et Instagram incorrects
+   - Les icones ne dependent plus de leur ordre dans le footer ou la page realisations.
+     Instagram utilise un trace SVG de type contour et les icones sont mises a l'echelle.
+
+10. [Corrige - pages services] Titre et images de fond
+    - Le titre residentiel et les metadonnees SEO sont harmonises. Les heros residentiel,
+      commercial et renovation utilisent leurs images respectives, centrees et recadrees
+      avec un degrade lisible.
+
+11. [Corrige - realisations] Lecteur trop petit et videos non actualisees
+    - Le lecteur est elargi, adapte au mobile et ses controles restent accessibles.
+      La page verifie la liste toutes les cinq secondes; le cache HTTP et le cache du flux
+      expirent aussi apres cinq secondes. YouTube controle la propagation effective du RSS.
+      Le flux public ne presente que les entrees recentes (generalement 15).
+
+12. [Corrige - plans] Filtre trop general et criteres non transmis
+    - Le quiz transmet ses reponses a la page des plans et les filtres par type, surface,
+      finition et autres criteres sont pre-remplis. L'administration permet de renseigner
+      les criteres associes a chaque plan. Les anciens plans necessitent une mise a jour
+      manuelle de leurs criteres.
+
+13. [Corrige - devis] Confirmation et passage vers les plans
+    - Le formulaire confirme l'envoi de la demande et le bouton de choix de plan transmet
+      les reponses du quiz au catalogue. Les cas « transmis » et « en cours de verification »
+      sont distingues; l'interface ne presente pas une demande en attente comme deja envoyee.
+
+14. [Corrige - administration] URL d'acces
+    - Le point d'entree canonique est maintenant /688760026; /admin n'est plus route.
+      Cette URL non standard ne remplace ni l'authentification serveur, ni le PIN, ni la
+      limitation des tentatives.
+
+15. [Corrige - formulaires et images] Lisibilite et petits ecrans
+    - Les champs admin et les criteres de plans ont une disposition adaptee; les images
+      et les heros sont centres. Les orbes bleues decoratives ont ete retirees.
+
+16. [Corrige - deploiement et documentation] Cohérence entre sources et site publie
+    - Les pages, scripts et styles modifies ont ete synchronises avec leurs copies dans
+      `public/`. Les routes Next.js/Vercel, le manifeste de routes, les metadonnees SEO,
+      la configuration Supabase et la documentation des variables YouTube ont ete ajustes.
+      Des tests d'invariants couvrent ces parcours et la parite des fichiers servis.
+
+POINTS RESTANT A TRAITER OU A VALIDER
+
+Priorite haute - configuration et tests d'integration
+
+- [A valider] Supabase n'est pas configure dans l'environnement local de test. Les appels
+  aux API publiques (statistiques, actualites, liens sociaux et parametres) ont repondu
+  500 durant l'inspection. Verifier les variables d'environnement, les migrations, les
+  tables et les droits RLS dans un environnement de recette configure; ne pas assimiler
+  ces erreurs locales a un incident de production.
+- [A valider] Le paiement SasPay n'a pas ete teste en sandbox avec une cle, un webhook
+  signe et une base de recette. Tester une commande reussie, annulee, echouee, un webhook
+  rejoue, la verification du retour client, l'absence de double paiement et la remise du
+  fichier apres paiement confirme.
+- [A valider] Verifier la livraison des emails et notifications Telegram, notamment les
+  echecs temporaires, avec Gmail et Telegram configures.
+
+Priorite moyenne - contenu et affichage responsive
+
+- [A valider] Le catalogue dynamique, ses images et les apercus PDF dependants de Supabase
+  Storage n'ont pas pu etre verifies localement faute de configuration. Appliquer la
+  migration `20261223090000_add_plan_quiz_criteria.sql` avant de deployer le code du filtre;
+  renseigner `quiz_criteria` sur les plans existants et tester des PDF de grande taille.
+- [A valider] La passe visuelle complete n'a pas pu etre terminee : le navigateur integre
+  a expire en se connectant a la page locale. Refaire la verification telephone, tablette
+  et ordinateur dans un navigateur accessible, surtout pour formulaires, navigation et
+  images chargees depuis Supabase.
+- [A valider] Confirmer le rendu final des heros et recadrages des pages residentielle,
+  commerciale et renovation sur un vrai appareil, en paysage et portrait.
+
+Priorite basse - verification finale
+
+- [A valider] Confirmer en production que les chemins de fichiers des pages HTML, images,
+  feuilles CSS et scripts restent synchronises avec leurs copies sous public/.
+- [A valider] Refaire les tests visuels et les parcours de formulaires sur telephone,
+  tablette et ordinateur apres chargement des donnees reelles.
+
+VERIFICATIONS DE CE LOT
+
+- `npm test` : 22 tests reussis.
+- `npm run typecheck` : reussi.
+- `npm run build` : reussi; `npm run seo:generate` : reussi.
+- En build local, `/688760026` repond en HTTP 200 et l'ancien `/admin` en HTTP 404;
+  `/construction-residentielle` repond en HTTP 200 avec le titre demande.
+- L'acces aux API Supabase et le rendu dynamique des donnees restent a verifier avec une
+  configuration de recette. Le navigateur integre n'a pas fourni de capture responsive.
+- Les resultats anterieurs sur la saisie des numeros de telephone ne remplacent pas une
+  verification interactive apres le present lot.

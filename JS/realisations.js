@@ -10,6 +10,8 @@
   let videos = [];
   let currentPage = 1;
   let currentPlayingIndex = -1;
+  let isFetching = false;
+  let renderedSignature = null;
 
   const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 
@@ -32,17 +34,15 @@
     grid.innerHTML = pageItems.map((video, idx) => {
       const globalIdx = start + idx;
       const thumb = video.thumbnail || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
-      return `<article class="service-card" style="background:var(--white);padding:18px;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,0.06);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;" data-index="${globalIdx}">
-        <div style="position:relative;width:100%;height:240px;border-radius:4px;overflow:hidden;background:#000;">
-          <img src="${escapeHtml(thumb)}" alt="${escapeHtml(video.title || 'Vidéo')}" style="width:100%;height:100%;object-fit:cover;opacity:0.88;transition:transform .4s ease;">
-          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.25);">
-            <div style="width:52px;height:52px;background:var(--gold,#e8b933);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--navy);font-size:20px;padding-left:3px;box-shadow:0 4px 14px rgba(0,0,0,0.3);">▶</div>
-          </div>
+      return `<article class="realization-video-card" role="button" tabindex="0" data-index="${globalIdx}">
+        <div class="realization-video-thumbnail">
+          <img src="${escapeHtml(thumb)}" alt="" loading="lazy">
+          <span class="realization-video-play" aria-hidden="true">▶</span>
         </div>
-        <div style="margin-top:14px;">
-          <p class="eyebrow" style="margin-bottom:6px;font-size:10px;">LAROCHE VIDÉO</p>
-          <h3 style="font-size:17px;line-height:1.3;margin:0 0 10px;color:var(--navy);">${escapeHtml(video.title || 'Réalisation Laroche Construction')}</h3>
-          <span class="text-link dark" style="font-size:11px;">Visionner <span>↗</span></span>
+        <div class="realization-video-copy">
+          <p class="eyebrow">LAROCHE VIDÉO</p>
+          <h3>${escapeHtml(video.title || 'Réalisation Laroche Construction')}</h3>
+          <span class="text-link dark">Visionner <span>↗</span></span>
         </div>
       </article>`;
     }).join('');
@@ -79,9 +79,16 @@
 
     // Attach click events
     grid.querySelectorAll('article[data-index]').forEach((card) => {
-      card.addEventListener('click', () => {
+      const play = () => {
         const idx = Number(card.getAttribute('data-index'));
         openVideo(idx);
+      };
+      card.addEventListener('click', play);
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          play();
+        }
       });
     });
   }
@@ -93,7 +100,7 @@
 
     closeModal();
     const modal = document.createElement('div');
-    modal.className = 'plan-preview';
+    modal.className = 'plan-preview video-player-modal';
     modal.id = 'active-video-modal';
 
     let originParam = '';
@@ -109,37 +116,21 @@
 
     modal.innerHTML = `
       <div class="plan-preview-backdrop"></div>
-      <div class="plan-preview-dialog" style="max-width:850px;height:min(88vh,600px);padding:36px 20px 20px;display:flex;flex-direction:column;">
-        <button class="plan-preview-close" type="button" aria-label="Fermer" style="font-size:28px;">×</button>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:16px;padding-right:44px;">
-          <h2 style="font-size:18px;margin:0;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(video.title || 'Vidéo Laroche Construction')}</h2>
-          <a href="${ytWatchUrl}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--gold);text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;font-weight:600;flex-shrink:0;">Ouvrir sur YouTube ↗</a>
+      <div class="plan-preview-dialog video-player-dialog" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+        <button class="plan-preview-close" type="button" aria-label="Fermer">×</button>
+        <div class="video-player-heading">
+          <h2 id="video-modal-title">${escapeHtml(video.title || 'Vidéo Laroche Construction')}</h2>
+          <a href="${ytWatchUrl}" target="_blank" rel="noopener noreferrer">Ouvrir sur YouTube ↗</a>
         </div>
-        ${!isHttp ? `
-        <div style="background:#fff3cd;color:#856404;font-size:11px;padding:6px 12px;border-radius:4px;margin-bottom:10px;">
-          <strong>Note :</strong> YouTube bloque parfois la lecture en mode fichier local (file://). Ouvrez le site via le serveur local (http://localhost:3000) ou cliquez sur "Regarder sur YouTube".
+        ${!isHttp ? '<p class="video-player-local-note">YouTube peut bloquer la lecture en mode fichier local. Ouvrez le site avec un serveur local ou regardez la vidéo sur YouTube.</p>' : ''}
+        <div class="video-player-frame">
+          <iframe src="${embedUrl}" title="${escapeHtml(video.title || 'Vidéo Laroche Construction')}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         </div>
-        ` : ''}
-        <div style="flex:1;position:relative;background:#000;border-radius:4px;overflow:hidden;">
-          <iframe
-            src="${embedUrl}"
-            title="${escapeHtml(video.title || 'Vidéo Laroche Construction')}"
-            style="width:100%;height:100%;border:0;"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen>
-          </iframe>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;flex-wrap:wrap;">
-          <button type="button" class="button button-outline dark-outline btn-video-prev" ${index === 0 ? 'disabled style="opacity:0.3;cursor:default;"' : ''} style="padding:10px 18px;font-size:11px;">← Précédente</button>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span style="font-family:var(--mono);font-size:12px;color:var(--muted);">${index + 1} / ${videos.length}</span>
-            <a href="${ytWatchUrl}" target="_blank" rel="noopener noreferrer" class="button button-outline" style="padding:8px 12px;font-size:11px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="#ff0000" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/></svg>
-              Regarder sur YouTube ↗
-            </a>
-          </div>
-          <button type="button" class="button button-gold btn-video-next" ${index === videos.length - 1 ? 'disabled style="opacity:0.3;cursor:default;"' : ''} style="padding:10px 18px;font-size:11px;">Suivante (Next) →</button>
+        <div class="video-player-controls">
+          <button type="button" class="button button-outline dark-outline btn-video-prev" ${index === 0 ? 'disabled' : ''}>← Précédente</button>
+          <span class="video-player-count">${index + 1} / ${videos.length}</span>
+          <a href="${ytWatchUrl}" target="_blank" rel="noopener noreferrer" class="button button-outline video-player-youtube">Regarder sur YouTube ↗</a>
+          <button type="button" class="button button-gold btn-video-next" ${index === videos.length - 1 ? 'disabled' : ''}>Suivante →</button>
         </div>
       </div>
     `;
@@ -179,8 +170,10 @@
   });
 
   async function fetchVideos() {
+    if (isFetching || document.visibilityState === 'hidden') return;
+    isFetching = true;
     try {
-      const response = await fetch('/api/public/videos');
+      const response = await fetch('/api/public/videos', { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       const list = Array.isArray(data) ? data : (data.videos || data.items || []);
@@ -196,20 +189,29 @@
         };
       }).filter((v) => v.id);
 
+      const signature = parsed.map((video) => `${video.id}:${video.title}`).join('|');
+      if (currentPlayingIndex >= 0 && signature !== renderedSignature) closeModal();
       videos = parsed;
+      currentPlayingIndex = -1;
       if (empty) empty.textContent = 'Aucune vidéo disponible pour le moment.';
-      renderVideos();
+      if (signature !== renderedSignature) {
+        renderedSignature = signature;
+        renderVideos();
+      }
     } catch (e) {
       if (!videos.length) {
         if (empty) empty.textContent = 'Les vidéos ne peuvent pas être chargées pour le moment. Actualisez la page pour réessayer.';
         renderVideos();
       }
       console.error('Chargement des vidéos YouTube impossible.');
+    } finally {
+      isFetching = false;
     }
   }
 
   fetchVideos();
-
-  // Refresh every 5 minutes per Modif.md ("l'api va refresh chaque 5 mins pour voir si une nouvelle vidéo est disponible")
-  setInterval(fetchVideos, 5 * 60 * 1000);
+  setInterval(fetchVideos, 5_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') fetchVideos();
+  });
 })();

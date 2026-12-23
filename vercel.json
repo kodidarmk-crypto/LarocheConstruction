@@ -77,7 +77,7 @@
       "destination": "/page/plan-download.html"
     },
     {
-      "source": "/admin",
+      "source": "/688760026",
       "destination": "/page/admin.html"
     }
   ],
@@ -319,12 +319,12 @@
     },
     {
       "source": "/page/admin.html",
-      "destination": "/admin",
+      "destination": "/688760026",
       "permanent": true
     },
     {
       "source": "/admin.html",
-      "destination": "/admin",
+      "destination": "/688760026",
       "permanent": true
     }
   ],

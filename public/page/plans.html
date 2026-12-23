@@ -56,6 +56,17 @@
               <option value="commercial">Construction commerciale</option>
               <option value="industrial">Construction industrielle</option>
               <option value="civil">Génie civil</option>
+              <option value="renovation">Rénovation</option>
+              <option value="management">Gestion de projet</option>
+            </select>
+          </label>
+          <label><span>Surface</span>
+            <select name="surface" id="plan-surface-filter">
+              <option value="">Toutes les surfaces</option>
+              <option value="under-100">Moins de 100 m²</option>
+              <option value="100-200">100 à 200 m²</option>
+              <option value="200-300">200 à 300 m²</option>
+              <option value="over-300">300 m² ou plus</option>
             </select>
           </label>
           <label><span>Tranche de prix</span>
@@ -79,40 +90,48 @@
     <p class="plans-empty is-hidden" id="plans-empty" style="text-align:center;padding:60px 10vw;font-size:18px;color:var(--muted);">Aucun plan ne correspond encore à ces critères.</p>
     <nav class="plans-pagination" id="plans-pagination" aria-label="Pagination des plans"></nav>
 
-    <!-- Plan PDF Preview Modal -->
     <section class="plan-preview is-hidden" id="plan-preview" aria-label="Aperçu du plan">
       <div class="plan-preview-backdrop"></div>
       <div class="plan-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="plan-preview-title">
         <button class="plan-preview-close" id="plan-preview-close" type="button" aria-label="Fermer">×</button>
         <h2 id="plan-preview-title"></h2>
+        <p id="plan-preview-status" class="plan-preview-status" role="status" aria-live="polite"></p>
+        <p class="plan-preview-note">Faites défiler le document pour consulter ses pages. Aucun bouton de téléchargement n’est proposé dans l’aperçu ; le fichier complet est remis après paiement.</p>
         <iframe id="plan-preview-frame" title="Aperçu PDF du plan" src="about:blank"></iframe>
       </div>
     </section>
-    <!-- Order details before redirect to the hosted SasPay checkout -->
     <section class="plan-order is-hidden" id="plan-order" aria-labelledby="plan-order-title">
       <form id="plan-order-form" class="plan-order-card">
         <button class="plan-order-close" id="plan-order-close" type="button" aria-label="Fermer">×</button>
-        <p class="eyebrow">ACQUISITION DU PLAN</p>
+        <div class="plan-order-brand">
+          <img src="../Images/Screenshot_20260904_142806_Drive.jpg" alt="Logo Laroche Construction">
+          <div>
+            <span class="plan-order-brand-name">LAROCHE CONSTRUCTION</span>
+            <span class="plan-order-brand-caption">Commande sécurisée</span>
+          </div>
+        </div>
+        <p class="eyebrow">ACHAT DE PLAN</p>
         <h2 id="plan-order-title">Commander ce plan</h2>
         <p id="plan-order-desc">Renseignez vos coordonnées. Le paiement sera effectué sur la page sécurisée SasPay.</p>
         <input type="hidden" name="planId" id="order-plan-id">
         <input type="hidden" name="planName" id="order-plan-name">
         <input type="hidden" name="price" id="order-plan-price">
-        <div class="admin-form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-          <label>Nom <input name="last_name" id="order-last-name" autocomplete="family-name" placeholder="Votre nom" required></label>
-          <label>Prénom <input name="first_name" id="order-first-name" autocomplete="given-name" placeholder="Votre prénom" required></label>
-          <label>Email <input name="email" id="order-email" type="email" autocomplete="email" placeholder="nom@exemple.com" required></label>
-          <label>Téléphone / WhatsApp <input name="phone" id="order-phone" type="tel" autocomplete="tel" placeholder="6XXXXXXXX" required></label>
+        <div class="plan-order-fields">
+          <label><span>Nom</span><input name="last_name" id="order-last-name" autocomplete="family-name" placeholder="Votre nom" required></label>
+          <label><span>Prénom</span><input name="first_name" id="order-first-name" autocomplete="given-name" placeholder="Votre prénom" required></label>
+          <label><span>Adresse email</span><input name="email" id="order-email" type="email" autocomplete="email" placeholder="nom@exemple.com" required></label>
+          <label><span>Téléphone / WhatsApp</span><input name="phone" id="order-phone" type="tel" autocomplete="tel" inputmode="tel" pattern="(?=(?:\D*\d){7,15}\D*$)\+?[0-9\s\(\)\.\-]{7,24}" title="Saisissez 7 à 15 chiffres, avec éventuellement l’indicatif pays." maxlength="24" placeholder="+237 6XX XX XX XX" required></label>
         </div>
-        <label class="lead-consent" style="margin-top:18px;">
+        <label class="lead-consent plan-order-consent">
           <input type="checkbox" name="newsletter_consent" id="plan-newsletter-consent">
           <span>Je souhaite recevoir les actualités et offres de Laroche Construction par email. Je peux me désinscrire à tout moment.</span>
         </label>
-        <div style="margin-top:24px;display:flex;align-items:center;gap:18px;">
-          <button class="button button-gold" type="submit" id="plan-submit-btn">Acheter (<span id="plan-payment-label">0 FCFA</span>) <span>↗</span></button>
+        <div class="plan-order-payment">
+          <div class="plan-order-total"><span>Total à payer</span><strong id="plan-payment-label">0 FCFA</strong></div>
+          <button class="button button-gold" type="submit" id="plan-submit-btn">Continuer vers le paiement <span>↗</span></button>
         </div>
-        <p class="plans-order-status" role="status" style="margin-top:14px;color:var(--muted);font-size:13px;"></p>
-        <p id="plan-newsletter-status" role="status" aria-live="polite" style="margin-top:8px;color:var(--muted);font-size:13px;"></p>
+        <p class="plans-order-status" role="status"></p>
+        <p id="plan-newsletter-status" class="plan-newsletter-status" role="status" aria-live="polite"></p>
       </form>
     </section>
 
@@ -131,6 +150,7 @@
 
   <script>document.querySelector('.site-header').classList.add('scrolled');</script>
   <script src="../JS/site-navigation.js"></script>
+  <script src="../JS/plan-options.js"></script>
   <script src="../JS/plans.js"></script>
 </body>
 </html>

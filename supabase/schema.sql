@@ -62,6 +62,7 @@ create table if not exists public.plans (
   type text not null check (type in ('residential', 'commercial', 'industrial', 'civil', 'renovation', 'management')),
   surface text check (surface in ('under-100', '100-200', '200-300', 'over-300')),
   surfaces text[] not null default '{}',
+  quiz_criteria jsonb not null default '{}'::jsonb check (jsonb_typeof(quiz_criteria) = 'object'),
   price bigint not null default 0 check (price >= 0),
   description text not null default '' check (char_length(description) <= 4000),
   cover_path text check (cover_path is null or char_length(cover_path) <= 500),
@@ -547,7 +548,7 @@ alter table public.project_request_receipts enable row level security;
 create or replace view public.public_plans
 with (security_invoker = true)
 as
-select id, slug, name, type, surface, surfaces, price, description, cover_path, status, created_at, updated_at
+select id, slug, name, type, surface, surfaces, price, description, cover_path, status, created_at, updated_at, quiz_criteria
 from public.plans
 where status = 'published';
 
@@ -609,7 +610,7 @@ drop policy if exists "admins manage private plan files" on storage.objects;
 drop policy if exists "admins manage public site media" on storage.objects;
 
 create policy "admins manage admin users" on public.admin_users for all to authenticated using (public.is_admin()) with check (public.is_admin());
-grant select (id, slug, name, type, surface, surfaces, price, description, cover_path, status, created_at, updated_at) on public.plans to anon, authenticated;
+grant select (id, slug, name, type, surface, surfaces, price, description, cover_path, status, created_at, updated_at, quiz_criteria) on public.plans to anon, authenticated;
 grant select on public.news, public.videos, public.social_links to anon, authenticated;
 create policy "public reads stats" on public.site_stats for select to anon, authenticated using (true);
 create policy "public reads published plans" on public.plans for select to anon, authenticated using (status = 'published');
@@ -638,7 +639,7 @@ revoke select on public.site_stats from anon, authenticated;
 revoke select (project_requests) on public.site_stats from anon, authenticated;
 grant select (projects, experience, collaborators, cities, clients)
   on public.site_stats to anon, authenticated;
-grant select (id, slug, name, type, surface, surfaces, price, description, cover_path, status, created_at, updated_at) on public.plans to anon, authenticated;
+grant select (id, slug, name, type, surface, surfaces, price, description, cover_path, status, created_at, updated_at, quiz_criteria) on public.plans to anon, authenticated;
 grant select on public.news, public.videos, public.social_links to anon, authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

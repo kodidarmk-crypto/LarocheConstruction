@@ -13,6 +13,35 @@ const idSchema = z.string().uuid();
 const networks = ['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube', 'x'] as const;
 const categories = ['residential', 'commercial', 'industrial', 'civil', 'renovation', 'management'] as const;
 const surfaces = ['under-100', '100-200', '200-300', 'over-300'] as const;
+const quizCriteriaValues: Record<string, string[]> = {
+  finish: ['essential', 'comfort', 'premium'],
+  location: ['douala', 'other-cameroon', 'other'],
+  bedrooms: ['1-2', '3', '4-plus'],
+  bathrooms: ['1-2', '3', '4-plus'],
+  'main-room': ['living', 'living-dining', 'open-plan'],
+  activity: ['office', 'retail', 'hospitality'],
+  'commercial-levels': ['one', 'two', 'multi'],
+  parking: ['none', 'standard', 'large'],
+  'industrial-use': ['warehouse', 'workshop', 'technical'],
+  'industrial-levels': ['single', 'mixed'],
+  'industrial-constraint': ['structure', 'logistics', 'security'],
+  'renovation-building': ['house', 'apartment', 'commercial-building'],
+  'renovation-scope': ['interior', 'complete', 'extension'],
+  'renovation-state': ['light', 'heavy'],
+  'civil-work': ['foundation', 'road', 'network'],
+  'civil-terrain': ['accessible', 'difficult'],
+  'civil-scale': ['local', 'large'],
+  'management-mission': ['planning', 'coordination', 'complete'],
+  'management-phase': ['idea', 'studies', 'construction'],
+};
+const quizCriteriaByCategory: Record<typeof categories[number], string[]> = {
+  residential: ['bedrooms', 'bathrooms', 'main-room'],
+  commercial: ['activity', 'commercial-levels', 'parking'],
+  industrial: ['industrial-use', 'industrial-levels', 'industrial-constraint'],
+  civil: ['civil-work', 'civil-terrain', 'civil-scale'],
+  renovation: ['renovation-building', 'renovation-scope', 'renovation-state'],
+  management: ['management-mission', 'management-phase'],
+};
 const DEFAULT_PROFILE = {
   email: 'larocheconstruction19@gmail.com',
   phone: '+237 656 70 80 07',
@@ -83,7 +112,7 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
   }
 
   if (route === 'plans') {
-    const { data, error } = await db.from('plans').select('id,slug,name,type,surface,surfaces,price,description,status,cover_path,pdf_path,created_at').order('created_at', { ascending: false }).limit(500);
+    const { data, error } = await db.from('plans').select('id,slug,name,type,surface,surfaces,quiz_criteria,price,description,status,cover_path,pdf_path,created_at').order('created_at', { ascending: false }).limit(500);
     if (error) return errorJson('La liste des plans est indisponible.', 503);
     return json((data || []).map((item) => ({ ...item, pdf_available: Boolean(item.pdf_path), cover_path: item.cover_path ? db.storage.from('site-media').getPublicUrl(item.cover_path).data.publicUrl : '' })));
   }
@@ -132,7 +161,7 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
     const sandbox = base.includes('sandbox-api.saspay.me');
     return json({
       saspay: { configured: Boolean(process.env.SASPAY_API_KEY && process.env.SASPAY_WEBHOOK_SECRET), environment: sandbox ? 'sandbox' : 'production' },
-      youtube: { configured: Boolean(process.env.YOUTUBE_API_KEY && (channel?.id || process.env.YOUTUBE_CHANNEL_ID)) },
+      youtube: { configured: Boolean(channel?.id || process.env.YOUTUBE_CHANNEL_ID) },
       telegram: { configured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) },
       gmail: { configured: Boolean(process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN && process.env.GMAIL_SENDER) },
       supabase: { configured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) },
@@ -313,6 +342,19 @@ async function savePlan(request: NextRequest, adminUserId: string, id?: string) 
   if (!name || !categories.includes(type as typeof categories[number]) || !surfaces.includes(surface as typeof surfaces[number]) || !Number.isSafeInteger(price) || price < 0 || price > 1_000_000_000 || !['published', 'hidden'].includes(status)) {
     return errorJson('Vérifiez le nom, la catégorie, la surface, le prix et le statut du plan.', 400);
   }
+  let criteriaInput: unknown;
+  try { criteriaInput = JSON.parse(text(form, 'quiz_criteria', 4000) || '{}'); }
+  catch { return errorJson('Les critères associés au plan sont invalides.', 400); }
+  const parsedCriteria = z.record(z.string(), z.string().max(40)).safeParse(criteriaInput);
+  if (!parsedCriteria.success) return errorJson('Les critères associés au plan sont invalides.', 400);
+  const allowedCriteria = new Set(['finish', 'location', ...quizCriteriaByCategory[type as typeof categories[number]]]);
+  const quizCriteria: Record<string, string> = {};
+  for (const [key, value] of Object.entries(parsedCriteria.data)) {
+    if (!allowedCriteria.has(key) || !quizCriteriaValues[key]?.includes(value)) {
+      return errorJson('Un critère ne correspond pas au type de plan sélectionné.', 400);
+    }
+    quizCriteria[key] = value;
+  }
   const db = getSupabaseAdmin();
   let existing: { cover_path: string | null; pdf_path: string | null } | null = null;
   if (id) {
@@ -342,7 +384,7 @@ async function savePlan(request: NextRequest, adminUserId: string, id?: string) 
     if (pdfPath && pdfPath !== existing?.pdf_path) await db.storage.from('plans-private').remove([pdfPath]);
     return errorJson('Ajoutez le PDF avant de publier le plan afin d’éviter toute commande non livrable.', 400);
   }
-  const values = { name, type, surface, surfaces: [surface], price, description, status, cover_path: coverPath, pdf_path: pdfPath };
+  const values = { name, type, surface, surfaces: [surface], quiz_criteria: quizCriteria, price, description, status, cover_path: coverPath, pdf_path: pdfPath };
   const result = id
     ? await db.from('plans').update(values).eq('id', id).select('id').single()
     : await db.from('plans').insert({ ...values, slug: slugify(name) }).select('id').single();

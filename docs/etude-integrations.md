@@ -2,6 +2,8 @@
 
 **Recherche consultée le 17 novembre 2026.** Cette synthèse couvre SasPay, YouTube Data API v3, Telegram Bot API, Gmail API/OAuth, Next.js/Vercel et Supabase/PostgreSQL. Elle ne constitue ni une validation de compte marchand, ni une vérification de disponibilité des clés, ni un test réel avec les comptes de l’entreprise.
 
+**État actuel du code :** la page Réalisations utilise le flux RSS public YouTube, actualisé côté site toutes les cinq secondes, sans clé Data API. La section YouTube ci-dessous reste une étude d’alternative et non la configuration requise pour le site.
+
 ## 1. SasPay.me — commandes de plans en XAF
 
 La documentation présente une API REST, avec l’API live `https://api.saspay.me/api/v1` et l’API sandbox `https://sandbox-api.saspay.me/api/v1`. Les clés commencent par `sk_test_…` ou `sk_live_…`; une opération d’encaissement exige un scope `PAYIN` ou `BOTH`. La clé doit rester exclusivement côté serveur.

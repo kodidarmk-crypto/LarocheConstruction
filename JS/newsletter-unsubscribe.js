@@ -5,6 +5,11 @@
 
   const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
   if (window.location.hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  if (!token) {
+    form.hidden = true;
+    status.textContent = 'Pour confirmer votre désinscription, ouvrez le lien personnel reçu par email. Si vous ne le retrouvez plus, contactez-nous.';
+    return;
+  }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -17,8 +22,8 @@
     const payload = {
       email: String(form.elements.email.value || '').trim(),
       confirmed: form.elements.confirmed.checked,
+      token,
     };
-    if (token) payload.token = token;
 
     button.disabled = true;
     status.className = 'admin-status';

@@ -20,7 +20,7 @@ const cleanRoutes = [
   { path: '/confidentialite', file: '/page/politique-confidentialite.html' },
   { path: '/desinscription', file: '/page/newsletter-unsubscribe.html' },
   { path: '/telechargement-plan', file: '/page/plan-download.html' },
-  { path: '/admin', file: '/page/admin.html' },
+  { path: '/688760026', file: '/page/admin.html' },
 ] as const;
 
 const legacyRedirects = cleanRoutes.flatMap(({ path, file }) => {

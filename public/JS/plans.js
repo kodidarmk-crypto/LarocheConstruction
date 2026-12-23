@@ -3,6 +3,7 @@
   const grid = document.querySelector('#plans-grid');
   const status = document.querySelector('#plans-filter-status');
   const typeSelect = document.querySelector('#plan-type');
+  const surfaceSelect = document.querySelector('#plan-surface-filter');
   const priceSelect = document.querySelector('#plan-price-range');
   const specificFields = document.querySelector('#plan-specific-fields');
   const order = document.querySelector('#plan-order');
@@ -14,8 +15,10 @@
   const preview = document.querySelector('#plan-preview');
   const previewFrame = document.querySelector('#plan-preview-frame');
   const previewTitle = document.querySelector('#plan-preview-title');
+  const previewStatus = document.querySelector('#plan-preview-status');
   const paymentLabel = document.querySelector('#plan-payment-label');
   const paymentReturnStatus = document.querySelector('#payment-return-status');
+  const planOptions = window.LAROCHE_PLAN_OPTIONS;
 
   if (!form || !grid) return;
 
@@ -24,6 +27,7 @@
   let currentPage = 1;
   let catalogueUnavailable = false;
   let currentOrderRequestId = null;
+  let previewRequestVersion = 0;
   const pageSize = 20; // 4 * 5 per Modif.md
 
   const formatPrice = (price) => Number(price || 0).toLocaleString('fr-FR');
@@ -139,12 +143,12 @@
       const isFree = price === 0;
       const priceBtnLabel = isFree ? 'Gratuit' : `${formatPrice(price)} FCFA`;
       const cover = normalizeImagePath(plan.cover_path || plan.coverUrl || '../Images/residential-pinned.jpg');
-      const pdf = plan.pdf_path || plan.pdfUrl || '';
 
-      return `<article class="service-card" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}" data-pdf="${escapeHtml(pdf)}" style="background:var(--white);padding:24px;border-radius:4px;box-shadow:0 4px 15px rgba(0,0,0,0.04);display:flex;flex-direction:column;justify-content:space-between;">
+      return `<article class="service-card" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}" style="background:var(--white);padding:24px;border-radius:4px;box-shadow:0 4px 15px rgba(0,0,0,0.04);display:flex;flex-direction:column;justify-content:space-between;">
         <div>
-          <button class="plan-image-button" type="button" data-preview="${escapeHtml(pdf)}" data-title="${escapeHtml(plan.name)}" style="border:0;background:none;padding:0;cursor:pointer;width:100%;text-align:left;">
+          <button class="plan-image-button" type="button" data-plan-id="${escapeHtml(plan.id)}" data-title="${escapeHtml(plan.name)}" aria-label="Voir l’aperçu de ${escapeHtml(plan.name)}" style="border:0;background:none;padding:0;cursor:pointer;width:100%;text-align:left;">
             <img class="plan-image" src="${escapeHtml(cover)}" alt="Aperçu de ${escapeHtml(plan.name)}" style="width:100%;height:220px;object-fit:cover;border-radius:4px;margin-bottom:18px;">
+            <span class="plan-preview-hint">Voir l’aperçu du plan</span>
           </button>
           <p class="eyebrow" style="margin-bottom:8px;">${escapeHtml(plan.type || 'PLAN')}</p>
           <h2 style="font-size:22px;margin:0 0 10px;color:var(--navy);">${escapeHtml(plan.name)}</h2>
@@ -152,7 +156,7 @@
         </div>
         <div style="margin-top:auto;display:flex;gap:10px;align-items:center;">
           ${isFree
-            ? `<button class="button button-gold plan-free-btn" type="button" data-plan-id="${escapeHtml(plan.id)}" data-pdf="${escapeHtml(pdf)}" style="padding:12px 18px;font-size:11px;">Gratuit <span>⬇</span></button>`
+            ? `<button class="button button-gold plan-free-btn" type="button" data-plan-id="${escapeHtml(plan.id)}" style="padding:12px 18px;font-size:11px;">Gratuit <span>⬇</span></button>`
             : `<button class="button button-gold plan-buy-btn" type="button" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}" style="padding:12px 18px;font-size:11px;">${priceBtnLabel} <span>↗</span></button>`
           }
         </div>
@@ -227,12 +231,29 @@
 
     // Preview
     grid.querySelectorAll('.plan-image-button').forEach((button) => {
-      button.addEventListener('click', () => {
-        if (!button.dataset.preview) return;
+      button.addEventListener('click', async () => {
+        const requestVersion = ++previewRequestVersion;
         previewTitle.textContent = button.dataset.title;
-        previewFrame.src = `${button.dataset.preview}#toolbar=0&navpanes=0&scrollbar=0`;
+        previewFrame.src = 'about:blank';
+        previewStatus.textContent = 'Chargement de l’aperçu…';
         preview.classList.remove('is-hidden');
         document.body.classList.add('plan-preview-open');
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/public/plans/${encodeURIComponent(button.dataset.planId)}/preview`, { cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.preview_url) throw new Error(result.message || 'L’aperçu du plan est indisponible.');
+          if (requestVersion !== previewRequestVersion || preview.classList.contains('is-hidden')) return;
+          previewFrame.src = `${result.preview_url}#toolbar=0&navpanes=0&scrollbar=1&view=FitH`;
+          previewFrame.title = `Aperçu de ${button.dataset.title}`;
+          previewStatus.textContent = '';
+        } catch (error) {
+          if (requestVersion === previewRequestVersion && !preview.classList.contains('is-hidden')) {
+            previewStatus.textContent = error instanceof Error ? error.message : 'L’aperçu du plan est indisponible.';
+          }
+        } finally {
+          button.disabled = false;
+        }
       });
     });
   }
@@ -261,7 +282,19 @@
   }
 
   function applyFilters() {
-    filteredPlans = plans.filter((plan) => (!typeSelect.value || plan.type === typeSelect.value) && priceMatches(plan.price, priceSelect.value));
+    const criteria = Object.fromEntries([...specificFields.querySelectorAll('select[data-filter-key]')]
+      .filter((field) => field.value)
+      .map((field) => [field.dataset.filterKey, field.value]));
+    const selectedSurface = surfaceSelect.value;
+    filteredPlans = plans.filter((plan) => {
+      const planSurfaces = Array.isArray(plan.surfaces) ? plan.surfaces : String(plan.surfaces || '').split(/\s+/);
+      const surfaceMatches = !selectedSurface || plan.surface === selectedSurface || planSurfaces.includes(selectedSurface);
+      const planCriteria = plan.quiz_criteria && typeof plan.quiz_criteria === 'object' ? plan.quiz_criteria : {};
+      return (!typeSelect.value || plan.type === typeSelect.value)
+        && surfaceMatches
+        && priceMatches(plan.price, priceSelect.value)
+        && Object.entries(criteria).every(([key, value]) => planCriteria[key] === value);
+    });
     currentPage = 1;
     renderPlans();
     if (status) {
@@ -278,7 +311,29 @@
     applyFilters();
   });
   priceSelect.addEventListener('change', applyFilters);
-  typeSelect.addEventListener('change', applyFilters);
+  surfaceSelect.addEventListener('change', applyFilters);
+  specificFields.addEventListener('change', applyFilters);
+  typeSelect.addEventListener('change', () => {
+    renderSpecificFields(typeSelect.value);
+    applyFilters();
+  });
+
+  function renderSpecificFields(type, selectedValues = {}) {
+    const typeGroups = planOptions.types[type]?.groups || [];
+    const fields = [...planOptions.common, ...typeGroups];
+    specificFields.innerHTML = fields.map(({ name, label, options }) => `<label><span>${escapeHtml(label)}</span><select name="${escapeHtml(name)}" data-filter-key="${escapeHtml(name)}"><option value="">Tous</option>${options.map(({ value, label: optionLabel }) => `<option value="${escapeHtml(value)}">${escapeHtml(optionLabel)}</option>`).join('')}</select></label>`).join('');
+    for (const [name, value] of Object.entries(selectedValues)) {
+      const field = [...specificFields.querySelectorAll('select[data-filter-key]')]
+        .find((candidate) => candidate.dataset.filterKey === name);
+      if (field && [...field.options].some((option) => option.value === value)) field.value = value;
+    }
+  }
+
+  const query = new URLSearchParams(window.location.search);
+  if ([...typeSelect.options].some((option) => option.value === query.get('type'))) typeSelect.value = query.get('type');
+  if ([...surfaceSelect.options].some((option) => option.value === query.get('surface'))) surfaceSelect.value = query.get('surface');
+  if ([...priceSelect.options].some((option) => option.value === query.get('priceRange'))) priceSelect.value = query.get('priceRange');
+  renderSpecificFields(typeSelect.value, Object.fromEntries(query.entries()));
 
   // Close modals
   document.querySelector('#plan-order-close')?.addEventListener('click', () => order.classList.add('is-hidden'));
@@ -286,8 +341,10 @@
   document.querySelector('#plan-preview-close')?.addEventListener('click', closePreview);
   preview?.querySelector('.plan-preview-backdrop')?.addEventListener('click', closePreview);
   function closePreview() {
+    previewRequestVersion += 1;
     preview.classList.add('is-hidden');
     previewFrame.src = 'about:blank';
+    previewStatus.textContent = '';
     document.body.classList.remove('plan-preview-open');
   }
 

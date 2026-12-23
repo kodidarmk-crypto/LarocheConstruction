@@ -82,6 +82,26 @@
     if (node) { node.textContent = message; node.className = `admin-status${isError ? ' is-error' : ' is-success'}`; }
   }
 
+  function updatePlanCriteria(form) {
+    const criteria = {};
+    form.querySelectorAll('#plan-criteria-fields select[data-criteria-key]').forEach((field) => {
+      if (field.value) criteria[field.dataset.criteriaKey] = field.value;
+    });
+    form.elements.quiz_criteria.value = JSON.stringify(criteria);
+  }
+
+  function renderPlanCriteria(form, type, values = {}) {
+    const common = window.LAROCHE_PLAN_OPTIONS.common;
+    const specific = window.LAROCHE_PLAN_OPTIONS.types[type]?.groups || [];
+    const container = form.querySelector('#plan-criteria-fields');
+    container.innerHTML = [...common, ...specific].map(({ name, label, options }) => `<label>${escapeHtml(label)}<select data-criteria-key="${escapeHtml(name)}"><option value="">Non spécifié</option>${options.map(({ value, label: optionLabel }) => `<option value="${escapeHtml(value)}">${escapeHtml(optionLabel)}</option>`).join('')}</select></label>`).join('');
+    for (const [name, value] of Object.entries(values)) {
+      const field = [...container.querySelectorAll('select[data-criteria-key]')].find((item) => item.dataset.criteriaKey === name);
+      if (field && [...field.options].some((option) => option.value === value)) field.value = value;
+    }
+    updatePlanCriteria(form);
+  }
+
   async function loadTable(endpoint, selector, render, emptyColumns = 5) {
     const body = document.querySelector(selector);
     if (!body) return;
@@ -145,7 +165,7 @@
     await Promise.all([
       loadTable('/project-leads', '#leads-table', (item) => `<tr><td>${escapeHtml(`${item.first_name || ''} ${item.last_name || ''}`.trim())}</td><td><a href="mailto:${escapeHtml(item.email)}">${escapeHtml(item.email)}</a><br><a href="tel:${escapeHtml(item.phone)}">${escapeHtml(item.phone)}</a></td><td>${item.budget == null ? '—' : `${Number(item.budget).toLocaleString('fr-FR')} FCFA`}</td><td>${escapeHtml(item.created_at || '')}</td><td>${escapeHtml(item.telegram_status === 'sent' ? 'Envoyée' : item.telegram_status === 'failed' ? 'À vérifier' : 'En attente')}</td></tr>`, 5),
       loadTable('/orders', '#orders-table', (item) => `<tr><td>${escapeHtml(item.plan?.name || 'Plan')}</td><td>${escapeHtml(item.name)}<br><small>${escapeHtml(item.email)}</small></td><td>${Number(item.amount || 0).toLocaleString('fr-FR')} ${escapeHtml(item.currency || 'XAF')}</td><td>${escapeHtml(item.status)}</td><td>${escapeHtml(item.delivery_status)}</td><td>${escapeHtml(item.created_at || '')}</td></tr>`, 6),
-      loadTable('/plans', '#plans-table', (plan) => `<tr><td>${escapeHtml(plan.name)}${plan.pdf_available ? '' : ' <small>— PDF manquant</small>'}</td><td>${escapeHtml(plan.type)}</td><td>${escapeHtml(plan.surface)}</td><td>${Number(plan.price || 0).toLocaleString('fr-FR')} FCFA</td><td>${escapeHtml(plan.status === 'published' ? 'Publié' : 'Masqué')}</td><td><button type="button" data-action="edit-plan" data-id="${escapeHtml(plan.id)}" data-name="${escapeHtml(plan.name)}" data-type="${escapeHtml(plan.type)}" data-surface="${escapeHtml(plan.surface)}" data-price="${escapeHtml(plan.price)}" data-description="${escapeHtml(plan.description)}" data-status="${escapeHtml(plan.status)}">Modifier</button> <button type="button" data-action="delete-plan" data-id="${escapeHtml(plan.id)}">Supprimer</button></td></tr>`, 6),
+      loadTable('/plans', '#plans-table', (plan) => `<tr><td>${escapeHtml(plan.name)}${plan.pdf_available ? '' : ' <small>— PDF manquant</small>'}</td><td>${escapeHtml(plan.type)}</td><td>${escapeHtml(plan.surface)}</td><td>${Number(plan.price || 0).toLocaleString('fr-FR')} FCFA</td><td>${escapeHtml(plan.status === 'published' ? 'Publié' : 'Masqué')}</td><td><button type="button" data-action="edit-plan" data-id="${escapeHtml(plan.id)}" data-name="${escapeHtml(plan.name)}" data-type="${escapeHtml(plan.type)}" data-surface="${escapeHtml(plan.surface)}" data-price="${escapeHtml(plan.price)}" data-description="${escapeHtml(plan.description)}" data-status="${escapeHtml(plan.status)}" data-quiz-criteria="${escapeHtml(JSON.stringify(plan.quiz_criteria || {}))}">Modifier</button> <button type="button" data-action="delete-plan" data-id="${escapeHtml(plan.id)}">Supprimer</button></td></tr>`, 6),
       loadTable('/news', '#news-table', (item) => `<tr><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.date || '')}</td><td>${escapeHtml(item.status === 'published' ? 'Publié' : 'Masqué')}</td><td><button type="button" data-action="toggle-news" data-id="${escapeHtml(item.id)}" data-status="${escapeHtml(item.status)}">${item.status === 'published' ? 'Masquer' : 'Publier'}</button></td></tr>`),
       loadTable('/videos', '#videos-table', (item) => `<tr><td>${escapeHtml(item.title || item.url || '')}</td><td>${escapeHtml(item.publishedAt || item.published_at || item.date || '')}</td><td>${Number(item.views ?? item.viewCount ?? 0).toLocaleString('fr-FR')}</td><td>${escapeHtml(item.status || 'Publié')}</td><td>YouTube</td></tr>`),
       loadTable('/newsletter/subscribers', '#subscribers-table', (item) => `<tr><td>${escapeHtml(item.email)}</td><td>${escapeHtml(item.createdAt || '')}</td><td>${escapeHtml(item.status === 'active' ? 'Actif' : 'Désinscrit')}</td><td>${item.status === 'active' ? `<button type="button" data-action="unsubscribe" data-id="${escapeHtml(item.id)}">Désinscrire</button>` : '—'}</td></tr>`, 4),
@@ -165,9 +185,19 @@
       if (!form) return;
       delete form.dataset.editId;
       form.reset();
-      if (form.id === 'plan-form') form.querySelector('h3').textContent = 'Nouveau plan';
+      if (form.id === 'plan-form') {
+        form.querySelector('h3').textContent = 'Nouveau plan';
+        renderPlanCriteria(form, '');
+      }
       form.classList.add('is-hidden');
     }));
+    const planForm = document.querySelector('#plan-form');
+    const planType = planForm?.elements.type;
+    planType?.addEventListener('change', () => renderPlanCriteria(planForm, planType.value));
+    planForm?.addEventListener('change', (event) => {
+      if (event.target instanceof Element && event.target.matches('#plan-criteria-fields select')) updatePlanCriteria(planForm);
+    });
+    if (planForm) renderPlanCriteria(planForm, '');
     const videoDate = document.querySelector('#video-form input[name="date"]');
     if (videoDate && !videoDate.value) videoDate.value = new Date().toISOString().slice(0, 10);
 
@@ -184,6 +214,7 @@
         setStatus(form, 'Enregistrement effectué.');
         form.reset();
         if (form.id === 'plan-form' || form.id === 'news-form') {
+          if (form.id === 'plan-form') renderPlanCriteria(form, '');
           delete form.dataset.editId;
           form.classList.add('is-hidden');
         }
@@ -206,6 +237,7 @@
         form.classList.remove('is-hidden');
         form.querySelector('h3').textContent = 'Modifier le plan';
         ['name', 'type', 'surface', 'price', 'description', 'status'].forEach((name) => { if (form.elements[name]) form.elements[name].value = edit.dataset[name] || ''; });
+        renderPlanCriteria(form, edit.dataset.type, JSON.parse(edit.dataset.quizCriteria || '{}'));
         form.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }

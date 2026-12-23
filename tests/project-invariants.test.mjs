@@ -109,7 +109,7 @@ test('les variables secrètes de l’exemple n’ont aucune valeur réelle', asy
   const env = await readFile(path.join(root, '.env.example'), 'utf8');
   for (const key of [
     'ADMIN_SESSION_SECRET', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
-    'SASPAY_API_KEY', 'SASPAY_WEBHOOK_SECRET', 'PLAN_DOWNLOAD_SECRET', 'YOUTUBE_API_KEY',
+    'SASPAY_API_KEY', 'SASPAY_WEBHOOK_SECRET', 'PLAN_DOWNLOAD_SECRET',
     'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GMAIL_CLIENT_ID',
     'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'GOOGLE_SITE_VERIFICATION',
     'BING_SITE_VERIFICATION', 'INDEXNOW_API_KEY',
@@ -119,14 +119,14 @@ test('les variables secrètes de l’exemple n’ont aucune valeur réelle', asy
 });
 
 test('le contenu des plans issu de Supabase est échappé avant rendu HTML', async () => {
-  const [project, navigation] = await Promise.all([
-    source('JS/project.js'),
+  const [plans, navigation] = await Promise.all([
+    source('JS/plans.js'),
     source('JS/site-navigation.js'),
   ]);
-  assert.match(project, /const escapeHtml = \(value = ''\) => String\(value\)\.replace/);
-  assert.match(project, /<h3>\$\{escapeHtml\(plan\.name \|\| ''\)\}<\/h3>/);
-  assert.match(project, /<p>\$\{escapeHtml\(plan\.description \|\| ''\)\}<\/p>/);
-  assert.match(project, /src="\$\{escapeHtml\(normalizeImagePath\(/);
+  assert.match(plans, /const escapeHtml = \(value = ''\) => String\(value\)\.replace/);
+  assert.match(plans, /data-plan-name="\$\{escapeHtml\(plan\.name\)\}"/);
+  assert.match(plans, /<h2 style="[^"]*">\$\{escapeHtml\(plan\.name\)\}<\/h2>/);
+  assert.match(plans, /src="\$\{escapeHtml\(cover\)\}"/);
   assert.match(navigation, /url\.protocol === 'https:'/);
   assert.match(navigation, /escapeHtml\(safeSocialHref\(socialSettings\[network\], socialDefaults\[network\]\)\)/);
 });
@@ -158,7 +158,7 @@ test('les tables privées Supabase restent isolées par RLS et ne sont pas lisib
   assert.doesNotMatch(schema, /create policy[^;]+on storage\.objects[^;]+bucket_id = 'plans-private'[^;]+to anon/i);
 });
 
-test('la désinscription demande email et confirmation, et la politique y renvoie', async () => {
+test('la désinscription exige le jeton personnel et la politique donne accès aux instructions', async () => {
   const [page, script, handlers, privacy] = await Promise.all([
     source('page/newsletter-unsubscribe.html'),
     source('JS/newsletter-unsubscribe.js'),
@@ -169,13 +169,60 @@ test('la désinscription demande email et confirmation, et la politique y renvoi
   assert.match(page, /name="confirmed" type="checkbox" required/);
   assert.match(script, /email: String\(form\.elements\.email\.value/);
   assert.match(script, /confirmed: form\.elements\.confirmed\.checked/);
-  assert.match(script, /if \(token\) payload\.token = token/);
-  assert.match(handlers, /email: emailSchema,[\s\S]*?confirmed: z\.literal\(true\)/);
+  assert.match(script, /if \(!token\)[\s\S]*?form\.hidden = true/);
+  assert.match(script, /token,\s*\}/);
+  assert.match(handlers, /email: emailSchema,[\s\S]*?confirmed: z\.literal\(true\),\s*token: z\.string\(\)\.regex/);
   assert.match(handlers, /status: 'unsubscribed', unsubscribe_token_hash: null/);
-  assert.match(handlers, /Cette adresse email n’est pas enregistrée dans notre liste d’abonnés à la newsletter/);
+  assert.match(handlers, /eq\('unsubscribe_token_hash', tokenHash\)/);
+  assert.match(handlers, /Lien de désinscription invalide ou déjà utilisé/);
   assert.match(handlers, /segments\[0\] === 'newsletter' && segments\[1\] === 'unsubscribe'/);
   assert.match(handlers, /Cliquez ici pour vous désinscrire de la newsletter Laroche Construction/);
+  assert.match(page, /lien personnel reçu/);
   assert.match(privacy, /href="newsletter-unsubscribe\.html"/);
+});
+
+test('les aperçus PDF restent privés et le formulaire de prix initie le checkout serveur', async () => {
+  const [handler, page, published, plansScript] = await Promise.all([
+    source('lib/server/public-handlers.ts'),
+    source('page/plans.html'),
+    source('public/page/plans.html'),
+    source('JS/plans.js'),
+  ]);
+  assert.match(handler, /segments\[3\] === 'preview'/);
+  assert.match(handler, /eq\('status', 'published'\)/);
+  assert.match(handler, /createSignedUrl\(plan\.pdf_path, 300\)/);
+  assert.match(handler, /return json\(\{ preview_url: link\.signedUrl \}\)/);
+  assert.match(plansScript, /api\/public\/plans\/\$\{encodeURIComponent\(button\.dataset\.planId\)\}\/preview/);
+  assert.match(plansScript, /api\/plan-orders/);
+  assert.match(page, /class="plan-order-brand"/);
+  assert.match(page, /Images\/Screenshot_20260904_142806_Drive\.jpg/);
+  assert.match(page, /id="plan-submit-btn"/);
+  assert.equal(page, published);
+});
+
+test('les numéros de téléphone sont validés sur le serveur et les formulaires', async () => {
+  const [handler, projectPage, plansPage] = await Promise.all([
+    source('lib/server/public-handlers.ts'),
+    source('page/project.html'),
+    source('page/plans.html'),
+  ]);
+  assert.match(handler, /const phoneSchema = z\.string\(\)\.trim\(\)\.min\(7\)\.max\(24\)\.regex/);
+  assert.match(handler, /digits >= 7 && digits <= 15/);
+  for (const page of [projectPage, plansPage]) {
+    assert.match(page, /pattern="\(\?=\(\?:\\D\*\\d\)\{7,15\}\\D\*\$\)\\\+\?\[0-9\\s\\\(\\\)\\\.\\-\]\{7,24\}"/);
+    assert.match(page, /title="Saisissez 7 à 15 chiffres/);
+  }
+});
+
+test('les statistiques indisponibles ne sont pas affichées à zéro', async () => {
+  const [handler, script] = await Promise.all([
+    source('lib/server/public-handlers.ts'),
+    source('JS/script.js'),
+  ]);
+  assert.match(handler, /if \(!data\) return errorJson\('Les chiffres du site ne sont pas encore configurés\.'/);
+  assert.match(script, /value: null/);
+  assert.match(script, /: '—'/);
+  assert.match(script, /catch\(error => console\.warn\('Chiffres du site indisponibles/);
 });
 
 test('les abonnements newsletter requièrent un consentement explicite depuis les formulaires', async () => {
@@ -190,6 +237,58 @@ test('les abonnements newsletter requièrent un consentement explicite depuis le
   assert.match(projectForm, /newsletter_consent: newsletterConsent\.checked/);
   assert.match(plansForm, /const newsletterConsent = document\.querySelector\('#plan-newsletter-consent'\)\.checked/);
   assert.match(plansForm, /source: 'plan-order', consent: true/);
+});
+
+test('la route admin utilise son chemin canonique non indexable sans alias /admin', async () => {
+  const [config, vercel, pagesRaw, manifestRaw] = await Promise.all([
+    source('next.config.ts'),
+    source('vercel.json'),
+    source('lib/seo-pages.json'),
+    source('public/manus-routes.json'),
+  ]);
+  const pages = JSON.parse(pagesRaw);
+  const manifest = JSON.parse(manifestRaw);
+  assert.match(config, /path: '\/688760026', file: '\/page\/admin\.html'/);
+  assert.equal(pages.find((page) => page.file === 'page/admin.html').path, '/688760026');
+  assert.ok(manifest.routes.some((route) => route.path === '/688760026'));
+  assert.ok(!manifest.routes.some((route) => route.path === '/admin'));
+  assert.doesNotMatch(config, /source: '\/admin'/);
+  assert.match(vercel, /"source": "\/688760026",\s+"destination": "\/page\/admin\.html"/);
+  assert.doesNotMatch(vercel, /"source": "\/admin",/);
+  assert.doesNotMatch(vercel, /"destination": "\/admin"/);
+});
+
+test('les vidéos utilisent le flux YouTube public avec un rafraîchissement et un cache de cinq secondes', async () => {
+  const [youtube, handler, browser] = await Promise.all([
+    source('lib/server/youtube.ts'),
+    source('lib/server/public-handlers.ts'),
+    source('JS/realisations.js'),
+  ]);
+  assert.match(youtube, /feeds\/videos\.xml/);
+  assert.match(youtube, /next: \{ revalidate: 5 \}/);
+  assert.match(handler, /max-age=0, s-maxage=5, must-revalidate/);
+  assert.match(browser, /setInterval\(fetchVideos, 5_000\)/);
+  assert.match(browser, /let renderedSignature = null/);
+});
+
+test('les filtres du quiz ne construisent pas de sélecteur avec les valeurs de query string', async () => {
+  const browser = await source('JS/plans.js');
+  assert.match(browser, /\.find\(\(candidate\) => candidate\.dataset\.filterKey === name\)/);
+  assert.doesNotMatch(browser, /querySelector\(`select\[data-filter-key="\$\{name\}"\]`\)/);
+});
+
+test('les cartes et détails d’actualités ont un fallback robuste pour les images', async () => {
+  const [cards, detail, api] = await Promise.all([
+    source('JS/news.js'),
+    source('JS/news-detail.js'),
+    source('lib/server/public-handlers.ts'),
+  ]);
+  assert.match(api, /image: publicAssetUrl\(item\.image_path, 'site-media'\)/);
+  for (const script of [cards, detail]) {
+    assert.match(script, /\.find\(\(value\) => typeof value === 'string' && value\.trim\(\)\)/);
+    assert.match(script, /trim\(\)\.toLowerCase\(\) !== 'image'/);
+    assert.match(script, /Screenshot_20260904_142806_Drive\.jpg/);
+  }
 });
 
 test('les headers de navigateur réduisent les risques XSS et d’intégration involontaire', async () => {

@@ -7,6 +7,10 @@ import { listPublicVideos } from '@/lib/server/youtube';
 import { providerData, sendGmail, sendTelegramMessage, saspayRequest } from '@/lib/server/integrations';
 
 const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
+const phoneSchema = z.string().trim().min(7).max(24).regex(/^\+?[0-9().\s-]+$/).refine((value) => {
+  const digits = value.replace(/\D/g, '').length;
+  return digits >= 7 && digits <= 15;
+});
 const newsletterSchema = z.object({
   email: emailSchema,
   source: z.enum(['website', 'plan-order', 'project-quiz', 'contact']).default('website'),
@@ -17,7 +21,7 @@ const leadSchema = z.object({
     lastName: z.string().trim().min(1).max(120),
     firstName: z.string().trim().min(1).max(120),
     email: emailSchema,
-    phone: z.string().trim().min(5).max(40),
+    phone: phoneSchema,
     budget: z.coerce.number().int().nonnegative().max(2_000_000_000).optional(),
   }).strict(),
   estimate: z.object({ amount: z.coerce.number().int().nonnegative().max(2_000_000_000).optional(), display: z.string().max(100).optional() }).strict().default({}),
@@ -31,7 +35,7 @@ const orderSchema = z.object({
   last_name: z.string().trim().min(1).max(100),
   name: z.string().trim().max(200).optional(),
   email: emailSchema,
-  phone: z.string().trim().min(5).max(40),
+  phone: phoneSchema,
   plan_name: z.string().max(160).optional(),
   price: z.union([z.number(), z.string().max(30)]).optional(),
 }).strict();
@@ -61,7 +65,25 @@ export async function handlePublicGet(request: NextRequest, segments: string[]) 
   if (segments[0] === 'public' && segments[1] === 'stats') {
     const { data, error } = await db.from('site_stats').select('projects,experience,collaborators,cities,clients').eq('id', true).maybeSingle();
     if (error) return errorJson('Les chiffres du site sont temporairement indisponibles.', 503);
-    return json(data || { projects: 0, experience: 0, collaborators: 0, cities: 0, clients: 0 }, 200, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' });
+    if (!data) return errorJson('Les chiffres du site ne sont pas encore configurés.', 503);
+    return json(data, 200, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' });
+  }
+
+  if (segments[0] === 'public' && segments[1] === 'plans' && segments[3] === 'preview' && segments.length === 4) {
+    const planId = z.string().uuid().safeParse(segments[2]);
+    if (!planId.success) return errorJson('Plan introuvable.', 404);
+    const limited = await rateLimited(request, 'plan-preview', 30, 3600, planId.data);
+    if (limited) return limited;
+    const { data: plan, error } = await db.from('plans')
+      .select('pdf_path')
+      .eq('id', planId.data)
+      .eq('status', 'published')
+      .maybeSingle();
+    if (error) return errorJson('L’aperçu du plan est temporairement indisponible.', 503);
+    if (!plan?.pdf_path) return errorJson('Ce plan n’est pas disponible pour l’aperçu.', 404);
+    const { data: link, error: linkError } = await db.storage.from('plans-private').createSignedUrl(plan.pdf_path, 300);
+    if (linkError || !link?.signedUrl) return errorJson('L’aperçu du plan est temporairement indisponible.', 503);
+    return json({ preview_url: link.signedUrl });
   }
 
   if (segments[0] === 'public' && segments[1] === 'plans' && segments[3] === 'download' && segments.length === 4) {
@@ -105,7 +127,7 @@ export async function handlePublicGet(request: NextRequest, segments: string[]) 
   if (segments[0] === 'public' && segments[1] === 'videos') {
     try {
       const videos = await listPublicVideos();
-      return json(videos, 200, { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' });
+      return json(videos, 200, { 'Cache-Control': 'public, max-age=0, s-maxage=5, must-revalidate' });
     } catch {
       return errorJson('Les vidéos sont temporairement indisponibles.', 503);
     }
@@ -119,7 +141,7 @@ export async function handlePublicGet(request: NextRequest, segments: string[]) 
 
   if (segments[0] === 'public' && segments[1] === 'settings') {
     const { data, error } = await db.from('site_settings').select('value').eq('key', 'social_links').maybeSingle();
-    if (error) return json({});
+    if (error) return errorJson('Les paramètres du site sont temporairement indisponibles.', 503);
     return json({ settings: data?.value || {} }, 200, { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' });
   }
 
@@ -167,28 +189,23 @@ async function unsubscribeNewsletter(request: NextRequest) {
   const parsed = z.object({
     email: emailSchema,
     confirmed: z.literal(true),
-    token: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/).optional(),
+    token: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/),
   }).strict().safeParse(body.data);
   if (!parsed.success) return errorJson('Saisissez une adresse email valide et confirmez votre désinscription.', 400);
   const limited = await rateLimited(request, 'newsletter-unsubscribe', 10, 3600);
   if (limited) return limited;
   const db = getSupabaseAdmin();
-  let query = db.from('newsletter_subscribers')
+  const tokenHash = createHash('sha256').update(parsed.data.token).digest('hex');
+  const { data, error } = await db.from('newsletter_subscribers')
     .update({ status: 'unsubscribed', unsubscribe_token_hash: null })
-    .eq('email', parsed.data.email).eq('status', 'active');
-  if (parsed.data.token) {
-    const tokenHash = createHash('sha256').update(parsed.data.token).digest('hex');
-    query = query.eq('unsubscribe_token_hash', tokenHash);
-  }
-  const { data, error } = await query.select('id').maybeSingle();
+    .eq('email', parsed.data.email)
+    .eq('status', 'active')
+    .eq('unsubscribe_token_hash', tokenHash)
+    .select('id')
+    .maybeSingle();
   if (error) return errorJson('La désinscription est temporairement indisponible.', 503);
   if (data) return json({ ok: true, status: 'unsubscribed', message: 'Votre adresse a été désinscrite de la newsletter.' });
-  const { data: existing, error: lookupError } = await db.from('newsletter_subscribers')
-    .select('status').eq('email', parsed.data.email).maybeSingle();
-  if (lookupError) return errorJson('La désinscription est temporairement indisponible.', 503);
-  if (!existing) return errorJson('Cette adresse email n’est pas enregistrée dans notre liste d’abonnés à la newsletter.', 404);
-  if (existing.status === 'unsubscribed') return json({ ok: true, status: 'already_unsubscribed', message: 'Cette adresse est déjà désinscrite de la newsletter.' });
-  return errorJson('Le lien de désinscription ne correspond pas à cette adresse email.', 404);
+  return errorJson('Lien de désinscription invalide ou déjà utilisé. Ouvrez le lien personnel reçu par email.', 400);
 }
 
 function leadMessage(contact: z.infer<typeof leadSchema>['contact'], quiz: Record<string, string>, estimate: { display?: string }) {

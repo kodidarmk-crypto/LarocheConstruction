@@ -29,7 +29,7 @@ pop3_port = 54326
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000/page/admin.html"]
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000/688760026"]
 enable_signup = false
 
 [storage]
