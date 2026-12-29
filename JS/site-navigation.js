@@ -11,7 +11,11 @@ const newsletterEndpoint = window.LAROCHE_CONFIG?.newsletterEndpoint || '/api/ne
 
 const socialDefaults = {
   facebook: 'https://web.facebook.com/Larocheglobaleservive.btp.prestationdeservice',
-  youtube: 'https://www.youtube.com/channel/UCV-Jtu_zpf4S87n9GyTrcDw'
+  instagram: 'https://www.instagram.com/larocheconstruction',
+  linkedin: 'https://www.linkedin.com/',
+  tiktok: 'https://www.tiktok.com/@larocheconstruction',
+  youtube: 'https://www.youtube.com/@LarocheConstruction',
+  x: 'https://x.com/Klarochconstruc'
 };
 let socialSettings = { ...socialDefaults };
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
@@ -21,10 +25,14 @@ const safeSocialHref = (value, fallback) => {
     return url.protocol === 'https:' && !url.username && !url.password ? url.href : fallback;
   } catch { return fallback; }
 };
-const socialLabels = { facebook: 'Facebook', youtube: 'YouTube' };
+const socialLabels = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X' };
 const socialIcons = {
   facebook: '<path d="M14 8h3V4h-3c-3.3 0-5 1.9-5 5v3H6v4h3v4h4v-4h3l1-4h-4V9c0-.7.3-1 1-1Z"/>',
+  instagram: '<rect x="4.25" y="4.25" width="15.5" height="15.5" rx="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.65" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.35" cy="6.8" r="1" fill="currentColor" stroke="none"/>',
+  linkedin: '<path d="M5 8H2V21H5V8ZM3.5 3A1.8 1.8 0 1 0 3.5 6.6 1.8 1.8 0 0 0 3.5 3ZM8 8h3v1.8c.8-1.3 2-2.2 4-2.2 3.8 0 4.5 2.5 4.5 5.8V21h-3v-5c0-1.2 0-3.3-2-3.3s-2.3 1.6-2.3 3.2V21H8V8Z"/>',
+  tiktok: '<path d="M15 4h3c.2 1.7 1.2 2.8 3 3v3c-1.2 0-2.2-.3-3-1v6.2A5.8 5.8 0 1 1 13 9.7v3.1a2.8 2.8 0 1 0 2 2.7V4Z"/>',
   youtube: '<path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.8 2.8 0 0 0 2 2A29 29 0 0 0 22 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0-7.6.5a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/>',
+  x: '<path d="M5 4h3.7l3.2 4.7L15.7 4H19l-5.5 6.5L19.5 20h-3.7l-3.7-5.3L7.4 20H4l5.8-6.9L5 4Zm2.4 1.8 8.9 12.4h.9L8.3 5.8h-.9Z"/>'
 };
 
 const socialLinks = () => Object.keys(socialDefaults).map((network) => `<a class="social-link social-${network}" href="${escapeHtml(safeSocialHref(socialSettings[network], socialDefaults[network]))}" target="_blank" rel="noopener noreferrer" aria-label="${socialLabels[network]}" title="${socialLabels[network]}"><svg viewBox="0 0 24 24" aria-hidden="true">${socialIcons[network]}</svg></a>`).join('');
