@@ -838,6 +838,25 @@
 .plan-order-fields label{color:var(--navy);display:grid;font-size:12px;font-weight:600;gap:8px}
 .plan-order-fields input{background:var(--paper);border:1px solid var(--line);border-radius:3px;color:var(--ink);font:14px var(--sans);min-height:48px;padding:12px 14px;width:100%}
 .plan-order-fields input:focus{border-color:var(--gold);outline:2px solid rgba(232,185,51,.2)}
+.plan-order-fields select,.plan-order-pay-country select,.plan-order-method-detail input{background:var(--paper);border:1px solid var(--line);border-radius:3px;color:var(--ink);font:14px var(--sans);min-height:48px;padding:12px 14px;width:100%}
+.plan-order-fields select:focus,.plan-order-pay-country select:focus,.plan-order-method-detail input:focus{border-color:var(--gold);outline:2px solid rgba(232,185,51,.2)}
+.plan-order-pay{border:1px solid var(--line);border-radius:4px;display:grid;gap:16px;margin-top:18px;padding:16px}
+.plan-order-pay-country{color:var(--navy);display:grid;font-size:12px;font-weight:600;gap:8px}
+.plan-order-methods{border:0;margin:0;padding:0}
+.plan-order-methods legend{color:var(--navy);font-size:12px;font-weight:600;margin-bottom:8px;padding:0}
+.plan-order-method-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.plan-order-method{cursor:pointer}
+.plan-order-method input{position:absolute;opacity:0;pointer-events:none}
+.plan-order-method-card{align-items:center;background:var(--paper);border:1.5px solid var(--line);border-radius:4px;display:flex;gap:10px;min-height:52px;padding:10px 14px;transition:border-color .15s,background .15s}
+.plan-order-method-card strong{color:var(--navy);font-size:14px;line-height:1.25}
+.plan-order-method-card small{color:var(--muted);display:block;font-size:11.5px;font-weight:400;margin-top:2px}
+.plan-order-method:hover .plan-order-method-card{border-color:var(--gold)}
+.plan-order-method input:checked+.plan-order-method-card{background:rgba(232,185,51,.12);border-color:var(--gold)}
+.plan-order-method input:focus-visible+.plan-order-method-card{outline:2px solid rgba(232,185,51,.45);outline-offset:2px}
+.plan-order-method-detail{display:grid;gap:10px}
+.plan-order-method-detail label{color:var(--navy);display:grid;font-size:12px;font-weight:600;gap:8px}
+.plan-order-card-note{background:rgba(232,185,51,.1);border:1px solid rgba(232,185,51,.45);border-radius:4px;color:var(--ink);font-size:13px;line-height:1.55;margin:0;padding:12px 14px}
+.plan-order-method-help{color:var(--muted);font-size:13px;line-height:1.5;margin:0;min-height:18px}
 .plan-order-consent{margin-top:20px}
 .plan-order-payment{align-items:center;border-top:1px solid var(--line);display:flex;gap:18px;justify-content:space-between;margin-top:24px;padding-top:20px}
 .plan-order-total{display:grid;gap:5px}

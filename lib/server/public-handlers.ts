@@ -51,8 +51,9 @@ const orderSchema = z.object({
   last_name: z.string().trim().min(1).max(100),
   name: z.string().trim().max(200).optional(),
   email: emailSchema,
-  phone: phoneSchema,
+  phone: z.union([phoneSchema, z.literal('')]).optional().default(''),
   country: z.enum(['CM', 'BJ', 'BF', 'CI', 'ML', 'NE', 'SN', 'TG', 'CARD']).default('CM'),
+  payment_method: z.string().trim().max(40).optional(),
   plan_name: z.string().max(160).optional(),
   price: z.union([z.number(), z.string().max(30)]).optional(),
 }).strict();
@@ -410,14 +411,18 @@ async function createPlanOrder(request: NextRequest) {
     return errorJson('Le téléchargement sécurisé n’est pas configuré. Aucune commande payante ne peut être initiée.', 503);
   }
 
+  const isCardOrder = input.data.payment_method === 'card' || input.data.country === 'CARD';
+  if (!isCardOrder && !input.data.phone) return errorJson('Saisissez votre numéro Mobile Money.', 400);
+  const phoneForDb = input.data.phone || '0000000000';
+
   const { data: order, error: orderError } = await db.from('plan_orders').insert({
     plan_id: plan.id,
     client_request_id: input.data.client_request_id,
     name: `${input.data.first_name} ${input.data.last_name}`.trim(),
     email: input.data.email,
-    phone: input.data.phone,
+    phone: phoneForDb,
     amount: Number(plan.price),
-    currency: SASPAY_COUNTRIES[input.data.country].currency,
+    currency: 'XAF',
     status: 'pending',
     delivery_status: 'pending',
   }).select('id,amount,currency').single();
@@ -441,7 +446,7 @@ async function createPlanOrder(request: NextRequest) {
         country: input.data.country === 'CARD' ? 'XX' : input.data.country,
         customer_email: input.data.email,
         customer_name: `${input.data.first_name} ${input.data.last_name}`.trim(),
-        customer_phone: input.data.phone,
+        customer_phone: input.data.phone || undefined,
         description: `Plan de construction — ${cleanText(plan.name, 130)}`,
         return_url: returnUrl.toString(),
         metadata: { order_id: order.id, plan_id: plan.id },
@@ -645,11 +650,15 @@ async function handleSaspayWebhook(request: NextRequest) {
   try { payload = JSON.parse(rawBody) as Record<string, unknown>; } catch { return errorJson('Payload JSON invalide.', 400); }
   const eventType = String(payload.event || '');
   const hasEventField = eventType !== '' || 'type' in payload || 'event_type' in payload;
-  if ((eventType === 'webhook.test' || eventHeader === 'webhook.test') && !hasSignatureHeaders) {
+  if (eventType === 'webhook.test' || eventHeader === 'webhook.test') {
     // SasPay envoie cet événement pour valider l'URL à la création du webhook.
-    // Il ne traite aucune donnée : on répond 200 même avant que le secret soit
-    // configuré, sinon le dashboard déclare l'endpoint incorrect. Les vrais
-    // événements signés, eux, sont vérifiés puis traités ci-dessous.
+    // Il est SIGNÉ avec le secret fraîchement généré à la création — que notre
+    // serveur ne connaît pas encore (il sera ensuite copié dans Vercel).
+    // Exiger la signature à ce stade renverrait 503/401 et SasPay déclarerait
+    // l'endpoint incorrect : c'est le piège du premier branchement.
+    // L'événement de test ne traite aucune donnée et ne valide aucune commande,
+    // donc on répond 200 sans exiger la signature. Tous les autres événements,
+    // transactionnels ou non, restent soumis à la vérification ci-dessous.
     return json({ received: true, test: true }, 200);
   }
   if (!hasEventField && !hasSignatureHeaders) {
@@ -703,10 +712,11 @@ async function handleSaspayWebhook(request: NextRequest) {
     // (réseau global "card") — on exige alors le statut vérifié concordant et
     // un montant positif, la conversion plateforme faisant foi.
     const isCardUsd = currency === 'USD';
+    const isFcfaPair = ['XAF', 'XOF'].includes(currency) && ['XAF', 'XOF'].includes(order.currency);
     const amountMatches = isCardUsd
       ? Number.isFinite(amount) && amount > 0
-      : Number.isSafeInteger(Math.round(amount)) && Math.round(amount) === Number(order.amount);
-    if (status !== providerStatus || !amountMatches || (!isCardUsd && currency !== order.currency)) {
+      : isFcfaPair && Number.isSafeInteger(Math.round(amount)) && Math.round(amount) === Number(order.amount);
+    if (status !== providerStatus || !amountMatches || (!isCardUsd && !isFcfaPair)) {
       return errorJson('La vérification distante ne correspond pas à la commande.', 409);
     }
     const eventType = String(payload.event);

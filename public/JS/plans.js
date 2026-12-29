@@ -20,6 +20,111 @@
   const paymentReturnStatus = document.querySelector('#payment-return-status');
   const planOptions = window.LAROCHE_PLAN_OPTIONS;
 
+  const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+
+  // Paiement : pays ouverts chez SasPay, méthodes par pays (documentation
+  // officielle "Pays, réseaux et formats"). Le client choisit d'abord son
+  // pays, puis sa méthode (Orange Money, MTN MoMo, carte...) ; le champ
+  // numéro s'affiche pour le Mobile Money, une note pour la carte.
+  const PAYMENT_METHODS = {
+    CM: [
+      { code: 'orange_cm', label: 'Orange Money', short: 'OM', hint: 'Push Orange Money' },
+      { code: 'mtn_cm', label: 'MTN Mobile Money', short: 'MoMo', hint: 'MTN MoMo' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    BJ: [
+      { code: 'mtn_bj', label: 'MTN Mobile Money', short: 'MoMo', hint: 'MTN MoMo Bénin' },
+      { code: 'moov_bj', label: 'Moov Money', short: 'Moov', hint: 'Moov Bénin' },
+      { code: 'celtiis_bj', label: 'Celtiis Cash', short: 'Celtiis', hint: 'Celtiis Bénin' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    BF: [
+      { code: 'orange_bf', label: 'Orange Money', short: 'OM', hint: 'Orange Burkina Faso' },
+      { code: 'moov_bf', label: 'Moov Money', short: 'Moov', hint: 'Moov Burkina Faso' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    CI: [
+      { code: 'orange_ci', label: 'Orange Money', short: 'OM', hint: 'Composez le #144*82# avant de payer (code OTP)' },
+      { code: 'mtn_ci', label: 'MTN Mobile Money', short: 'MoMo', hint: 'MTN MoMo CI' },
+      { code: 'wave_ci', label: 'Wave', short: 'Wave', hint: 'Wave CI' },
+      { code: 'moov_ci', label: 'Moov Money', short: 'Moov', hint: 'Moov CI' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    ML: [
+      { code: 'orange_ml', label: 'Orange Money', short: 'OM', hint: 'Orange Mali' },
+      { code: 'moov_ml', label: 'Moov Money', short: 'Moov', hint: 'Moov Mali' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    NE: [
+      { code: 'airtel_ne', label: 'Airtel Money', short: 'Airtel', hint: 'Airtel Niger' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    SN: [
+      { code: 'orange_sn', label: 'Orange Money', short: 'OM', hint: 'Orange Sénégal' },
+      { code: 'wave_sn', label: 'Wave', short: 'Wave', hint: 'Wave Sénégal' },
+      { code: 'freemoney_sn', label: 'Free Money', short: 'Free', hint: 'Free Sénégal' },
+      { code: 'wizall_sn', label: 'Wizall', short: 'Wizall', hint: 'Un code vous sera demandé après le push' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    TG: [
+      { code: 'moov_tg', label: 'Moov Money', short: 'Moov', hint: 'Moov Togo' },
+      { code: 'togocel', label: 'Togocel Money', short: 'Togocel', hint: 'Togocel Togo' },
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+    CARD: [
+      { code: 'card', label: 'Carte bancaire', short: 'Carte', hint: 'Visa / Mastercard', card: true },
+    ],
+  };
+  const orderCountry = document.querySelector('#order-country');
+  const methodList = document.querySelector('#order-method-list');
+  const phoneField = document.querySelector('#order-phone-field');
+  const phoneInput = document.querySelector('#order-phone');
+  const phoneLabel = document.querySelector('#order-phone-label');
+  const cardNote = document.querySelector('#order-card-note');
+  const methodHelp = document.querySelector('#order-method-help');
+
+  function selectedPaymentMethod() {
+    return methodList?.querySelector('input[name="payment_method"]:checked')?.value || '';
+  }
+
+  function renderPaymentMethods() {
+    if (!orderCountry || !methodList) return;
+    const methods = PAYMENT_METHODS[orderCountry.value] || PAYMENT_METHODS.CM;
+    methodList.innerHTML = methods.map((method, index) => `
+      <label class="plan-order-method">
+        <input type="radio" name="payment_method" value="${escapeHtml(method.code)}" data-card="${method.card ? '1' : ''}" ${index === 0 ? 'checked' : ''}>
+        <span class="plan-order-method-card"><strong>${escapeHtml(method.label)}<small>${escapeHtml(method.hint)}</small></strong></span>
+      </label>`).join('');
+    methodList.querySelectorAll('input[name="payment_method"]').forEach((radio) => {
+      radio.addEventListener('change', syncPaymentMethodDetail);
+    });
+    syncPaymentMethodDetail();
+  }
+
+  function syncPaymentMethodDetail() {
+    if (!methodList) return;
+    const checked = methodList.querySelector('input[name="payment_method"]:checked');
+    const method = (PAYMENT_METHODS[orderCountry?.value] || []).find((candidate) => candidate.code === checked?.value);
+    const isCard = checked?.dataset.card === '1';
+    if (phoneField) phoneField.classList.toggle('is-hidden', isCard);
+    if (phoneInput) {
+      phoneInput.required = !isCard;
+      if (isCard) phoneInput.value = '';
+    }
+    if (cardNote) cardNote.classList.toggle('is-hidden', !isCard);
+    if (phoneLabel && method) phoneLabel.textContent = `Numéro ${method.label}`;
+    if (methodHelp) {
+      methodHelp.textContent = isCard
+        ? 'Carte bancaire : les informations seront saisies sur la page sécurisée SasPay.'
+        : method
+          ? `Vous recevrez une demande de confirmation sur votre numéro ${method.label}.`
+          : '';
+    }
+  }
+
+  orderCountry?.addEventListener('change', renderPaymentMethods);
+  renderPaymentMethods();
+
   if (!form || !grid) return;
 
   let plans = [];
@@ -31,7 +136,6 @@
   const pageSize = 20; // 4 * 5 per Modif.md
 
   const formatPrice = (price) => Number(price || 0).toLocaleString('fr-FR');
-  const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
   const normalizeImagePath = (value = '') => String(value).replace(/(^|\/)image\//gi, '$1Images/');
 
   function createRequestId() {
@@ -384,6 +488,7 @@
       email: document.querySelector('#order-email').value,
       phone: document.querySelector('#order-phone').value,
       country: document.querySelector('#order-country')?.value || 'CM',
+      payment_method: selectedPaymentMethod(),
       price: document.querySelector('#order-plan-price').value
     };
     const newsletterConsent = document.querySelector('#plan-newsletter-consent').checked;

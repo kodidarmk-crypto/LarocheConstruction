@@ -175,6 +175,16 @@ test('les pays ouverts SasPay et la carte bancaire sont proposés au checkout et
   }
   assert.match(page, /Carte bancaire internationale/);
   assert.match(script, /country: document\.querySelector\('#order-country'\)/);
+  assert.match(script, /const PAYMENT_METHODS = \{/);
+  assert.match(script, /renderPaymentMethods\(\)/);
+  assert.match(script, /syncPaymentMethodDetail\(\)/);
+  assert.match(script, /payment_method: selectedPaymentMethod\(\)/);
+  assert.match(script, /code: 'orange_cm'/);
+  assert.match(script, /code: 'mtn_cm'/);
+  assert.match(script, /code: 'card'/);
+  assert.match(page, /id="order-method-list"/);
+  assert.match(page, /id="order-phone-field"/);
+  assert.match(page, /id="order-card-note"/);
   assert.match(handlers, /country: z\.enum\(\['CM', 'BJ', 'BF', 'CI', 'ML', 'NE', 'SN', 'TG', 'CARD'\]\)\.default\('CM'\)/);
   assert.match(handlers, /country: input\.data\.country === 'CARD' \? 'XX' : input\.data\.country/);
   assert.match(handlers, /const isCardUsd = currency === 'USD'/);

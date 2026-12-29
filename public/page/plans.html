@@ -109,20 +109,32 @@
           <label><span>Nom</span><input name="last_name" id="order-last-name" autocomplete="family-name" placeholder="Votre nom" required></label>
           <label><span>Prénom</span><input name="first_name" id="order-first-name" autocomplete="given-name" placeholder="Votre prénom" required></label>
           <label><span>Adresse email</span><input name="email" id="order-email" type="email" autocomplete="email" placeholder="nom@exemple.com" required></label>
-          <label><span>Téléphone / WhatsApp</span><input name="phone" id="order-phone" type="tel" autocomplete="tel" inputmode="tel" pattern="(?=(?:\D*\d){7,15}\D*$)\+?[0-9\s\(\)\.\-]{7,24}" title="Saisissez 7 à 15 chiffres, avec éventuellement l’indicatif pays." maxlength="24" placeholder="+237 6XX XX XX XX" required></label>
-          <label><span>Pays et moyen de paiement</span>
+        </div>
+        <div class="plan-order-pay">
+          <label class="plan-order-pay-country"><span>Pays</span>
             <select name="country" id="order-country">
-              <option value="CM" selected>Cameroun — Mobile Money (MTN, Orange)</option>
-              <option value="BJ">Bénin — Mobile Money (MTN, Moov, Celtiis)</option>
-              <option value="BF">Burkina Faso — Mobile Money (Orange, Moov)</option>
-              <option value="CI">Côte d’Ivoire — Mobile Money (Orange, MTN, Moov, Wave)</option>
-              <option value="ML">Mali — Mobile Money (Orange, Moov)</option>
-              <option value="NE">Niger — Mobile Money (Airtel)</option>
-              <option value="SN">Sénégal — Mobile Money (Orange, Wave, Free, Wizall)</option>
-              <option value="TG">Togo — Mobile Money (Moov, Togocel)</option>
-              <option value="CARD">Carte bancaire internationale (Visa / Mastercard)</option>
+              <option value="CM" selected>Cameroun</option>
+              <option value="BJ">Bénin</option>
+              <option value="BF">Burkina Faso</option>
+              <option value="CI">Côte d’Ivoire</option>
+              <option value="ML">Mali</option>
+              <option value="NE">Niger</option>
+              <option value="SN">Sénégal</option>
+              <option value="TG">Togo</option>
+              <option value="CARD">Carte bancaire internationale</option>
             </select>
           </label>
+          <fieldset class="plan-order-methods">
+            <legend>Moyen de paiement</legend>
+            <div class="plan-order-method-list" id="order-method-list" role="radiogroup" aria-label="Moyen de paiement"></div>
+          </fieldset>
+          <div class="plan-order-method-detail" id="order-method-detail">
+            <label id="order-phone-field"><span id="order-phone-label">Numéro Mobile Money</span>
+              <input name="phone" id="order-phone" type="tel" autocomplete="tel" inputmode="tel" pattern="(?=(?:\D*\d){7,15}\D*$)\+?[0-9\s\(\)\.\-]{7,24}" title="Saisissez 7 à 15 chiffres, avec éventuellement l’indicatif pays." maxlength="24" placeholder="+237 6XX XX XX XX" required>
+            </label>
+            <p class="plan-order-card-note is-hidden" id="order-card-note">Vous saisirez les informations de votre carte bancaire (numéro, expiration, CVC) sur la page de paiement sécurisée SasPay. Le montant sera converti automatiquement.</p>
+            <p class="plan-order-method-help" id="order-method-help" role="status"></p>
+          </div>
         </div>
         <label class="lead-consent plan-order-consent">
           <input type="checkbox" name="newsletter_consent" id="plan-newsletter-consent">
