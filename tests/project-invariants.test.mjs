@@ -125,7 +125,7 @@ test('le contenu des plans issu de Supabase est échappé avant rendu HTML', asy
   ]);
   assert.match(plans, /const escapeHtml = \(value = ''\) => String\(value\)\.replace/);
   assert.match(plans, /data-plan-name="\$\{escapeHtml\(plan\.name\)\}"/);
-  assert.match(plans, /<h2 style="[^"]*">\$\{escapeHtml\(plan\.name\)\}<\/h2>/);
+  assert.match(plans, /<h2 class="plan-card-title">\$\{escapeHtml\(plan\.name\)\}<\/h2>/);
   assert.match(plans, /src="\$\{escapeHtml\(cover\)\}"/);
   assert.match(navigation, /url\.protocol === 'https:'/);
   assert.match(navigation, /escapeHtml\(safeSocialHref\(socialSettings\[network\], socialDefaults\[network\]\)\)/);
@@ -258,17 +258,18 @@ test('la route admin utilise son chemin canonique non indexable sans alias /admi
   assert.doesNotMatch(vercel, /"destination": "\/admin"/);
 });
 
-test('les vidéos utilisent le flux YouTube public avec un rafraîchissement et un cache de cinq secondes', async () => {
+test('les vidéos utilisent le flux YouTube public avec un cache court de cinq minutes', async () => {
   const [youtube, handler, browser] = await Promise.all([
     source('lib/server/youtube.ts'),
     source('lib/server/public-handlers.ts'),
     source('JS/realisations.js'),
   ]);
   assert.match(youtube, /feeds\/videos\.xml/);
-  assert.match(youtube, /next: \{ revalidate: 5 \}/);
-  assert.match(handler, /max-age=0, s-maxage=5, must-revalidate/);
-  assert.match(browser, /setInterval\(fetchVideos, 5_000\)/);
+  assert.match(youtube, /next: \{ revalidate: 300 \}/);
+  assert.match(handler, /s-maxage=300, stale-while-revalidate=900/);
+  assert.match(browser, /setInterval\(fetchVideos, 60_000\)/);
   assert.match(browser, /let renderedSignature = null/);
+  assert.match(browser, /new IntersectionObserver/);
 });
 
 test('les filtres du quiz ne construisent pas de sélecteur avec les valeurs de query string', async () => {
@@ -341,4 +342,102 @@ test('les pages indexables ont des métadonnées distinctes et les parcours priv
   assert.match(indexNow, /api\.indexnow\.org\/indexnow/);
   assert.match(handlers, /await notifyIndexNow\(\['\/page\/news\.html'\]\)/);
   assert.match(handlers, /await notifyIndexNow\(\['\/page\/plans\.html'\]\)/);
+});
+
+test('les visites du site sont enregistrées par un beacon discret et protégé', async () => {
+  const [publicHandlers, navigation, adminHandlers, adminPage, adminJs] = await Promise.all([
+    source('lib/server/public-handlers.ts'),
+    source('JS/site-navigation.js'),
+    source('lib/server/admin-handlers.ts'),
+    source('page/admin.html'),
+    source('JS/admin.js'),
+  ]);
+  assert.match(publicHandlers, /segments\[0\] === 'visit' && segments\.length === 1/);
+  assert.match(publicHandlers, /rateLimited\(request, 'site-visit', 120, 3600\)/);
+  assert.match(publicHandlers, /createHmac\('sha256', secret\)\.update\(clientAddress\)/);
+  assert.match(navigation, /navigator\.sendBeacon/);
+  assert.match(adminHandlers, /route === 'visits'/);
+  assert.match(adminHandlers, /VISIT_RANGES/);
+  assert.match(adminPage, /id="visits-chart"/);
+  assert.match(adminPage, /data-visit-range="24h"/);
+  assert.match(adminPage, /data-visit-range="1y"/);
+  assert.match(adminJs, /loadVisits/);
+});
+
+test('la newsletter admin compose, met en file et envoie avec désinscription personnelle', async () => {
+  const [adminHandlers, adminPage, adminJs, schema] = await Promise.all([
+    source('lib/server/admin-handlers.ts'),
+    source('page/admin.html'),
+    source('JS/admin.js'),
+    source('supabase/schema.sql'),
+  ]);
+  assert.match(adminHandlers, /route === 'newsletter\/campaigns'/);
+  assert.match(adminHandlers, /route === 'newsletter\/process'/);
+  assert.match(adminHandlers, /route === 'newsletter\/cleanup'/);
+  assert.match(adminHandlers, /route === 'newsletter\/subscribers\/export'/);
+  assert.match(adminHandlers, /Se désinscrire de la newsletter/);
+  assert.match(adminHandlers, /status: 'invalid'/);
+  assert.match(adminHandlers, /isGmailTokenError\(error\)/);
+  assert.match(adminPage, /id="newsletter-compose-form"/);
+  assert.match(adminPage, /id="panel-subscribers"/);
+  assert.match(adminPage, /Voir les abonnés/);
+  assert.match(adminJs, /processCampaign/);
+  assert.match(adminJs, /newsletter-cleanup/);
+  assert.match(schema, /create table if not exists public\.newsletter_campaigns/);
+  assert.match(schema, /create table if not exists public\.newsletter_sends/);
+  assert.match(schema, /create table if not exists public\.site_visits/);
+  assert.match(schema, /create table if not exists public\.plan_download_events/);
+});
+
+test('les actualités admin peuvent être modifiées, masquées et supprimées', async () => {
+  const [adminHandlers, adminJs, adminPage] = await Promise.all([
+    source('lib/server/admin-handlers.ts'),
+    source('JS/admin.js'),
+    source('page/admin.html'),
+  ]);
+  assert.match(adminHandlers, /contentType\.includes\('multipart\/form-data'\)/);
+  assert.match(adminHandlers, /segments\[0\] === 'news' && segments\.length === 2/);
+  assert.match(adminJs, /data-action="edit-news"/);
+  assert.match(adminJs, /data-action="delete-news"/);
+  assert.match(adminPage, /Poster l’actualité/);
+});
+
+test('les services connectés sont vérifiés par de vrais appels API côté serveur', async () => {
+  const [adminHandlers, integrations, adminJs] = await Promise.all([
+    source('lib/server/admin-handlers.ts'),
+    source('lib/server/integrations.ts'),
+    source('JS/admin.js'),
+  ]);
+  assert.match(integrations, /checkGmailConfiguration/);
+  assert.match(integrations, /checkTelegramConfiguration/);
+  assert.match(integrations, /checkSaspayConfiguration/);
+  assert.match(integrations, /isGmailTokenError/);
+  assert.match(adminHandlers, /checkGmailConfiguration\(\)/);
+  assert.match(adminJs, /service-badge/);
+  assert.match(adminJs, /'Actif'/);
+  assert.match(adminJs, /'Inactif'/);
+});
+
+test('les filtres du catalogue de plans sont conditionnels et sans anciens critères', async () => {
+  const [options, plans, plansPage, adminHandlers, adminJs] = await Promise.all([
+    source('JS/plan-options.js'),
+    source('JS/plans.js'),
+    source('page/plans.html'),
+    source('lib/server/admin-handlers.ts'),
+    source('JS/admin.js'),
+  ]);
+  assert.match(options, /catalogueGroups/);
+  assert.match(options, /common: \[\]/);
+  assert.match(plansPage, /Réinitialiser les filtres/);
+  assert.match(plansPage, /value="free"/);
+  assert.match(plansPage, /value="0-25000"/);
+  assert.match(plansPage, /value="25001-100000"/);
+  assert.match(plansPage, /value="100001-500000"/);
+  assert.match(plansPage, /value="500001-plus"/);
+  assert.match(plans, /catalogueGroups/);
+  assert.match(adminHandlers, /residential: \['bedrooms', 'bathrooms'\]/);
+  assert.match(adminHandlers, /commercial: \['activity', 'commercial-levels'\]/);
+  assert.match(adminHandlers, /industrial: \['industrial-use', 'industrial-levels'\]/);
+  assert.match(adminHandlers, /civil: \['civil-work', 'civil-terrain'\]/);
+  assert.match(adminJs, /catalogueGroups\?\.\[type\]/);
 });

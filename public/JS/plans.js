@@ -119,7 +119,12 @@
 
   function priceMatches(price, range) {
     const amount = Number(price || 0);
-    return !range || (range === 'free' && amount === 0) || (range === '0-5000' && amount > 0 && amount <= 5000) || (range === '5000-plus' && amount > 5000);
+    if (!range) return true;
+    if (range === 'free') return amount === 0;
+    const match = /^(\d+)-(\d+)$/.exec(range);
+    if (match) return amount >= Number(match[1]) && amount <= Number(match[2]);
+    if (range.endsWith('-plus')) return amount > Number(range.slice(0, -5));
+    return true;
   }
 
   function renderPlans() {
@@ -143,21 +148,23 @@
       const isFree = price === 0;
       const priceBtnLabel = isFree ? 'Gratuit' : `${formatPrice(price)} FCFA`;
       const cover = normalizeImagePath(plan.cover_path || plan.coverUrl || '../Images/residential-pinned.jpg');
+      const typeLabel = escapeHtml(plan.type_label || plan.type || 'PLAN');
+      const surfaceLabel = escapeHtml(plan.surface_label || plan.surface || '');
 
-      return `<article class="service-card" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}" style="background:var(--white);padding:24px;border-radius:4px;box-shadow:0 4px 15px rgba(0,0,0,0.04);display:flex;flex-direction:column;justify-content:space-between;">
+      return `<article class="plan-card" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}">
         <div>
-          <button class="plan-image-button" type="button" data-plan-id="${escapeHtml(plan.id)}" data-title="${escapeHtml(plan.name)}" aria-label="Voir l’aperçu de ${escapeHtml(plan.name)}" style="border:0;background:none;padding:0;cursor:pointer;width:100%;text-align:left;">
-            <img class="plan-image" src="${escapeHtml(cover)}" alt="Aperçu de ${escapeHtml(plan.name)}" style="width:100%;height:220px;object-fit:cover;border-radius:4px;margin-bottom:18px;">
+          <button class="plan-image-button" type="button" data-plan-id="${escapeHtml(plan.id)}" data-title="${escapeHtml(plan.name)}" aria-label="Voir l’aperçu de ${escapeHtml(plan.name)}">
+            <img class="plan-image" src="${escapeHtml(cover)}" alt="Aperçu de ${escapeHtml(plan.name)}" loading="lazy">
             <span class="plan-preview-hint">Voir l’aperçu du plan</span>
           </button>
-          <p class="eyebrow" style="margin-bottom:8px;">${escapeHtml(plan.type || 'PLAN')}</p>
-          <h2 style="font-size:22px;margin:0 0 10px;color:var(--navy);">${escapeHtml(plan.name)}</h2>
-          <p style="color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:18px;">${escapeHtml(plan.description || '')}</p>
+          <p class="eyebrow plan-card-type">${typeLabel}${surfaceLabel ? ` — ${surfaceLabel}` : ''}</p>
+          <h2 class="plan-card-title">${escapeHtml(plan.name)}</h2>
+          <p class="plan-card-desc">${escapeHtml(plan.description || '')}</p>
         </div>
-        <div style="margin-top:auto;display:flex;gap:10px;align-items:center;">
+        <div class="plan-card-actions">
           ${isFree
-            ? `<button class="button button-gold plan-free-btn" type="button" data-plan-id="${escapeHtml(plan.id)}" style="padding:12px 18px;font-size:11px;">Gratuit <span>⬇</span></button>`
-            : `<button class="button button-gold plan-buy-btn" type="button" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}" style="padding:12px 18px;font-size:11px;">${priceBtnLabel} <span>↗</span></button>`
+            ? `<button class="button button-gold plan-free-btn" type="button" data-plan-id="${escapeHtml(plan.id)}">Gratuit <span>⬇</span></button>`
+            : `<button class="button button-gold plan-buy-btn" type="button" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}" data-price="${price}">${priceBtnLabel} <span>↗</span></button>`
           }
         </div>
       </article>`;
@@ -310,6 +317,14 @@
     event.preventDefault();
     applyFilters();
   });
+  document.querySelector('#plans-filter-reset')?.addEventListener('click', () => {
+    typeSelect.value = '';
+    surfaceSelect.value = '';
+    priceSelect.value = '';
+    renderSpecificFields('');
+    applyFilters();
+    form.reset();
+  });
   priceSelect.addEventListener('change', applyFilters);
   surfaceSelect.addEventListener('change', applyFilters);
   specificFields.addEventListener('change', applyFilters);
@@ -319,8 +334,7 @@
   });
 
   function renderSpecificFields(type, selectedValues = {}) {
-    const typeGroups = planOptions.types[type]?.groups || [];
-    const fields = [...planOptions.common, ...typeGroups];
+    const fields = planOptions.catalogueGroups?.[type] || [];
     specificFields.innerHTML = fields.map(({ name, label, options }) => `<label><span>${escapeHtml(label)}</span><select name="${escapeHtml(name)}" data-filter-key="${escapeHtml(name)}"><option value="">Tous</option>${options.map(({ value, label: optionLabel }) => `<option value="${escapeHtml(value)}">${escapeHtml(optionLabel)}</option>`).join('')}</select></label>`).join('');
     for (const [name, value] of Object.entries(selectedValues)) {
       const field = [...specificFields.querySelectorAll('select[data-filter-key]')]

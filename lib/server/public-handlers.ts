@@ -60,6 +60,7 @@ function publicAssetUrl(path: string | null, bucket: string) {
 
 export async function handlePublicGet(request: NextRequest, segments: string[]) {
   if (segments[0] === 'health') return json({ ok: true, service: 'laroche-next', time: new Date().toISOString() });
+  if (segments[0] === 'visit' && segments.length === 1) return recordVisit(request);
   const db = getSupabaseAdmin();
 
   if (segments[0] === 'public' && segments[1] === 'stats') {
@@ -127,7 +128,7 @@ export async function handlePublicGet(request: NextRequest, segments: string[]) 
   if (segments[0] === 'public' && segments[1] === 'videos') {
     try {
       const videos = await listPublicVideos();
-      return json(videos, 200, { 'Cache-Control': 'public, max-age=0, s-maxage=5, must-revalidate' });
+      return json(videos, 200, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' });
     } catch {
       return errorJson('Les vidéos sont temporairement indisponibles.', 503);
     }
@@ -147,6 +148,26 @@ export async function handlePublicGet(request: NextRequest, segments: string[]) 
 
   if (segments[0] === 'plan-orders' && segments[1] === 'status') return checkOrderStatus(request);
   return errorJson('Route introuvable.', 404);
+}
+
+// Beacon public de visites : chemin nettoyé, IP seulement hachée (jamais stockée
+// en clair), limitation de débit stricte. Utilisé par le graphique admin.
+async function recordVisit(request: NextRequest) {
+  const limited = await rateLimited(request, 'site-visit', 120, 3600);
+  if (limited) return limited;
+  const rawPath = String(request.nextUrl.searchParams.get('path') || '/').slice(0, 300);
+  let path = '/';
+  try {
+    const parsed = new URL(rawPath, 'https://larocheconstruction.vercel.app');
+    path = parsed.pathname.slice(0, 300) || '/';
+  } catch { /* chemin invalide : on conserve '/' */ }
+  const forwarded = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
+  const clientAddress = forwarded.split(',').at(-1)?.trim() || 'unknown';
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || 'laroche-visit';
+  const visitorHash = createHmac('sha256', secret).update(clientAddress).digest('hex');
+  const { error } = await getSupabaseAdmin().from('site_visits').insert({ path, visitor_hash: visitorHash });
+  if (error) return errorJson('Visite non enregistrée.', 503);
+  return json({ ok: true });
 }
 
 async function saveNewsletter(email: string, source: string) {
@@ -539,7 +560,7 @@ async function downloadPlanOrder(request: NextRequest) {
   const db = getSupabaseAdmin();
   const tokenHash = sha256Token(token);
   const { data: order, error: orderError } = await db.from('plan_orders')
-    .select('id,status,download_token_hash,downloaded_at')
+    .select('id,plan_id,status,download_token_hash,downloaded_at')
     .eq('id', orderId).maybeSingle();
   if (orderError) return errorJson('Le téléchargement est temporairement indisponible.', 503);
   if (!order || order.status !== 'paid' || !tokenMatchesHash(token, order.download_token_hash)) {
@@ -563,6 +584,9 @@ async function downloadPlanOrder(request: NextRequest) {
     if (claimedAt) await db.rpc('release_plan_download', { p_order_id: orderId, p_token_hash: tokenHash, p_claimed_at: claimedAt });
     return errorJson('Le fichier n’a pas pu être transmis. Le lien reste disponible; réessayez plus tard.', 503);
   }
+
+  // Suivi des téléchargements pour le tableau de bord admin (non bloquant).
+  await db.from('plan_download_events').insert({ order_id: orderId, plan_id: order.plan_id || null }).then(() => undefined, () => undefined);
 
   return new Response(file, {
     status: 200,

@@ -8,18 +8,6 @@
   <link rel="stylesheet" href="../Style/styles.css">
   <meta name="description" content="Parcourez les plans de maison et de bâtiment proposés par Laroche Construction. Filtrez les modèles et demandez des renseignements.">
   <meta name="robots" content="index,follow,max-image-preview:large">
-  <link rel="canonical" href="https://larocheconstruction.vercel.app/plans">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Laroche Construction">
-  <meta property="og:title" content="Plans de maison et de bâtiment | Laroche Construction">
-  <meta property="og:description" content="Parcourez les plans de maison et de bâtiment proposés par Laroche Construction. Filtrez les modèles et demandez des renseignements.">
-  <meta property="og:url" content="https://larocheconstruction.vercel.app/plans">
-  <meta property="og:image" content="https://larocheconstruction.vercel.app/Images/Screenshot_20260904_142806_Drive.jpg">
-  <meta property="og:locale" content="fr_FR">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Plans de maison et de bâtiment | Laroche Construction">
-  <meta name="twitter:description" content="Parcourez les plans de maison et de bâtiment proposés par Laroche Construction. Filtrez les modèles et demandez des renseignements.">
-  <meta name="twitter:image" content="https://larocheconstruction.vercel.app/Images/Screenshot_20260904_142806_Drive.jpg">
 </head>
 <body class="inner-page-plan">
   <header class="site-header" id="site-header">
@@ -51,18 +39,16 @@
         <div class="plans-filter-fields" id="plans-filter-fields">
           <label><span>Type de plan</span>
             <select name="type" id="plan-type">
-              <option value="">Tous les types</option>
-              <option value="residential">Construction résidentielle</option>
-              <option value="commercial">Construction commerciale</option>
-              <option value="industrial">Construction industrielle</option>
+              <option value="">Tous</option>
+              <option value="residential">Résidentiel</option>
+              <option value="commercial">Commercial</option>
+              <option value="industrial">Industriel</option>
               <option value="civil">Génie civil</option>
-              <option value="renovation">Rénovation</option>
-              <option value="management">Gestion de projet</option>
             </select>
           </label>
           <label><span>Surface</span>
             <select name="surface" id="plan-surface-filter">
-              <option value="">Toutes les surfaces</option>
+              <option value="">Toutes</option>
               <option value="under-100">Moins de 100 m²</option>
               <option value="100-200">100 à 200 m²</option>
               <option value="200-300">200 à 300 m²</option>
@@ -71,16 +57,19 @@
           </label>
           <label><span>Tranche de prix</span>
             <select name="priceRange" id="plan-price-range">
-              <option value="">Tous les prix</option>
+              <option value="">Toutes</option>
               <option value="free">Gratuit</option>
-              <option value="0-5000">0 à 5 000 FCFA</option>
-              <option value="5000-plus">5 000 FCFA et plus</option>
+              <option value="0-25000">Jusqu’à 25 000 FCFA</option>
+              <option value="25001-100000">25 001 à 100 000 FCFA</option>
+              <option value="100001-500000">100 001 à 500 000 FCFA</option>
+              <option value="500001-plus">Plus de 500 000 FCFA</option>
             </select>
           </label>
           <div id="plan-specific-fields"></div>
         </div>
-        <div style="margin-top:14px;">
+        <div class="plans-filter-actions">
           <button class="button button-gold" type="submit">Voir les plans <span>↗</span></button>
+          <button class="button button-outline dark-outline" type="button" id="plans-filter-reset">Réinitialiser les filtres</button>
         </div>
       </form>
       <p class="plans-filter-status" id="plans-filter-status" role="status" aria-live="polite"></p>
@@ -145,7 +134,7 @@
       <div class="footer-column"><p class="footer-label">Commencer</p><a href="plans.html">Trouver un plan</a><a href="project.html">Commencer un projet</a><a href="contact.html">Contact</a><a href="https://wa.me/237656708007">WhatsApp ↗</a></div>
       <div class="footer-column contact-column"><p class="footer-label">Nous contacter</p><p>Makepe, Douala, Cameroun</p><a href="tel:+237656708007">+237 656 70 80 07</a><a href="mailto:larocheconstruction19@gmail.com">larocheconstruction19@gmail.com</a></div>
     </div>
-    <div class="footer-bottom"><span>© 2026 Laroche Construction. Tous droits réservés.</span><span><a href="politique-confidentialite.html">Politique de confidentialité</a><a href="conditions-generales.html">Conditions générales</a><a href="cookies.html">Cookies</a></span><span>Instagram &nbsp; LinkedIn &nbsp; YouTube &nbsp; X</span></div>
+    <div class="footer-bottom"><span>© 2026 Laroche Construction. Tous droits réservés.</span><span><a href="politique-confidentialite.html">Politique de confidentialité</a><a href="conditions-generales.html">Conditions générales</a><a href="cookies.html">Cookies</a></span><span><a href="https://web.facebook.com/Larocheglobaleservive.btp.prestationdeservice" target="_blank" rel="noopener noreferrer">Facebook</a> <a href="https://www.youtube.com/channel/UCV-Jtu_zpf4S87n9GyTrcDw" target="_blank" rel="noopener noreferrer">YouTube</a></span></div>
   </footer>
 
   <script>document.querySelector('.site-header').classList.add('scrolled');</script>

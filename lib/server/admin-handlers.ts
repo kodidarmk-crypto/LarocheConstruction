@@ -1,11 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { NextRequest } from 'next/server';
 import { getAdminSession, requireAdmin, consumeRateLimit, errorJson, json, readFormDataLimited, readJsonLimited, sameOrigin } from '@/lib/server/security';
 import { getSupabaseAdmin, getSupabasePublicKey } from '@/lib/server/supabase';
 import { listPublicVideos } from '@/lib/server/youtube';
-import { sendGmail } from '@/lib/server/integrations';
+import { checkGmailConfiguration, checkSaspayConfiguration, checkTelegramConfiguration, escapeEmailHtml, gmailErrorMessage, isGmailTokenError, isPermanentGmailError, sendGmail } from '@/lib/server/integrations';
 import { notifyIndexNow } from '@/lib/server/indexnow';
 
 const loginSchema = z.object({ email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()), password: z.string().min(1).max(256), pin: z.string().regex(/^\d{6}$/) }).strict();
@@ -35,12 +35,12 @@ const quizCriteriaValues: Record<string, string[]> = {
   'management-phase': ['idea', 'studies', 'construction'],
 };
 const quizCriteriaByCategory: Record<typeof categories[number], string[]> = {
-  residential: ['bedrooms', 'bathrooms', 'main-room'],
-  commercial: ['activity', 'commercial-levels', 'parking'],
-  industrial: ['industrial-use', 'industrial-levels', 'industrial-constraint'],
-  civil: ['civil-work', 'civil-terrain', 'civil-scale'],
-  renovation: ['renovation-building', 'renovation-scope', 'renovation-state'],
-  management: ['management-mission', 'management-phase'],
+  residential: ['bedrooms', 'bathrooms'],
+  commercial: ['activity', 'commercial-levels'],
+  industrial: ['industrial-use', 'industrial-levels'],
+  civil: ['civil-work', 'civil-terrain'],
+  renovation: [],
+  management: [],
 };
 const DEFAULT_PROFILE = {
   email: 'larocheconstruction19@gmail.com',
@@ -75,6 +75,164 @@ type AdminGate = { admin: { userId: string; email: string } | null; response: Re
 async function requireAdminResponse(): Promise<AdminGate> {
   const admin = await requireAdmin();
   return admin ? { admin, response: null } : { admin: null, response: errorJson('Authentification administrateur requise.', 401) };
+}
+
+function siteBaseUrl() {
+  const value = process.env.SITE_URL || 'http://localhost:3000';
+  const url = new URL(value);
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+    throw new Error('SITE_URL must use HTTPS outside local development.');
+  }
+  return url.origin;
+}
+
+const VISIT_RANGES = {
+  '24h': { hours: 24, bucketHours: 1, label: '24 heures' },
+  '7d': { hours: 24 * 7, bucketHours: 6, label: '7 jours' },
+  '1m': { hours: 24 * 30, bucketHours: 24, label: '1 mois' },
+  '6m': { hours: 24 * 182, bucketHours: 24 * 7, label: '6 mois' },
+  '1y': { hours: 24 * 365, bucketHours: 24 * 30, label: '1 an' },
+} as const;
+type VisitRange = keyof typeof VISIT_RANGES;
+
+function visitRange(value: string | null): VisitRange {
+  return value === '7d' || value === '1m' || value === '6m' || value === '1y' ? value : '24h';
+}
+
+async function getVisitsSeries(request: NextRequest) {
+  const range = visitRange(request.nextUrl.searchParams.get('range'));
+  const config = VISIT_RANGES[range];
+  const now = new Date();
+  const since = new Date(now.getTime() - config.hours * 3600_000);
+  const db = getSupabaseAdmin();
+  const { data, error } = await db.from('site_visits')
+    .select('visited_at')
+    .gte('visited_at', since.toISOString())
+    .order('visited_at', { ascending: true })
+    .limit(50_000);
+  if (error) return errorJson('Les visites sont indisponibles. Appliquez la migration Supabase du 29/12/2026 puis réessayez.', 503);
+  const bucketMs = config.bucketHours * 3600_000;
+  const buckets = new Map<number, number>();
+  for (const row of data || []) {
+    const time = new Date(row.visited_at).getTime();
+    if (!Number.isFinite(time)) continue;
+    const key = Math.floor(time / bucketMs) * bucketMs;
+    buckets.set(key, (buckets.get(key) || 0) + 1);
+  }
+  const points: { label: string; value: number; start: string }[] = [];
+  const firstBucket = Math.floor(since.getTime() / bucketMs) * bucketMs;
+  for (let start = firstBucket; start <= now.getTime(); start += bucketMs) {
+    const date = new Date(start);
+    const label = range === '24h'
+      ? date.toLocaleTimeString('fr-FR', { hour: '2-digit' })
+      : date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+    points.push({ label, value: buckets.get(start) || 0, start: date.toISOString() });
+  }
+  return json({ range, label: config.label, total: (data || []).length, points });
+}
+
+function newsletterText(campaign: { title: string; content: string }, unsubscribeUrl: string) {
+  return [
+    campaign.title,
+    '',
+    campaign.content,
+    '',
+    '—',
+    'Vous recevez ce message car vous êtes abonné(e) à la newsletter de Laroche Construction.',
+    `Pour vous désinscrire, ouvrez ce lien personnel : ${unsubscribeUrl}`,
+  ].join('\n');
+}
+
+function newsletterHtml(campaign: { title: string; content: string; imageUrl: string | null }, unsubscribeUrl: string) {
+  const paragraphs = campaign.content.split(/\n{2,}/).map((part) => `<p>${escapeEmailHtml(part.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+  const image = campaign.imageUrl ? `<p><img src="${escapeEmailHtml(campaign.imageUrl)}" alt="" style="max-width:100%;height:auto;border-radius:8px"></p>` : '';
+  return `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1d1d1f">`
+    + `<h1 style="font-size:24px">${escapeEmailHtml(campaign.title)}</h1>${image}${paragraphs}`
+    + `<hr style="border:none;border-top:1px solid #ddd;margin:24px 0">`
+    + `<p style="font-size:13px;color:#666">Vous recevez ce message car vous êtes abonné(e) à la newsletter de Laroche Construction.<br>`
+    + `<a href="${escapeEmailHtml(unsubscribeUrl)}">Se désinscrire de la newsletter</a></p></div>`;
+}
+
+async function processNewsletterCampaign(request: NextRequest) {
+  const body = await takeJson(request, 8_000);
+  if (body.response) return body.response;
+  const parsed = z.object({
+    campaign_id: z.string().uuid(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  }).strict().safeParse(body.data);
+  if (!parsed.success) return errorJson('Campagne invalide.', 400);
+  const db = getSupabaseAdmin();
+  const { data: campaign, error: campaignError } = await db.from('newsletter_campaigns')
+    .select('id,subject,title,content,image_path,status').eq('id', parsed.data.campaign_id).maybeSingle();
+  if (campaignError || !campaign) return errorJson('Campagne introuvable.', 404);
+  const imageUrl = campaign.image_path
+    ? db.storage.from('site-media').getPublicUrl(campaign.image_path).data.publicUrl
+    : null;
+  const { data: queue, error: queueError } = await db.from('newsletter_sends')
+    .select('id,subscriber_id,email,attempts')
+    .eq('campaign_id', campaign.id).eq('status', 'queued')
+    .order('created_at', { ascending: true })
+    .limit(parsed.data.limit);
+  if (queueError) return errorJson('La file d’envoi est indisponible.', 503);
+  let sent = 0;
+  let failed = 0;
+  let invalid = 0;
+  let stopped = false;
+  for (const item of queue || []) {
+    const { data: subscriber } = await db.from('newsletter_subscribers')
+      .select('id,email,status').eq('id', item.subscriber_id).maybeSingle();
+    if (!subscriber || subscriber.status !== 'active') {
+      await db.from('newsletter_sends').update({ status: 'skipped', last_error: 'Abonné inactif ou introuvable.' }).eq('id', item.id);
+      continue;
+    }
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    await db.from('newsletter_subscribers').update({ unsubscribe_token_hash: tokenHash }).eq('id', subscriber.id);
+    const unsubscribeUrl = new URL('/page/newsletter-unsubscribe.html', siteBaseUrl());
+    unsubscribeUrl.hash = new URLSearchParams({ token }).toString();
+    const unsubscribe = unsubscribeUrl.toString();
+    try {
+      const result = await sendGmail({
+        to: String(subscriber.email),
+        subject: campaign.subject,
+        text: newsletterText(campaign, unsubscribe),
+        html: newsletterHtml({ ...campaign, imageUrl }, unsubscribe),
+      });
+      if (!result.sent) throw new Error('Gmail non configuré côté serveur.');
+      await db.from('newsletter_sends').update({ status: 'sent', attempts: item.attempts + 1, sent_at: new Date().toISOString(), last_error: null }).eq('id', item.id);
+      sent += 1;
+    } catch (error) {
+      const message = gmailErrorMessage(error);
+      if (isGmailTokenError(error)) {
+        await db.from('newsletter_sends').update({ status: 'queued', attempts: item.attempts + 1, last_error: message.slice(0, 500) }).eq('id', item.id);
+        stopped = true;
+        break;
+      }
+      const permanent = isPermanentGmailError(error);
+      await db.from('newsletter_sends').update({
+        status: permanent ? 'skipped' : 'failed',
+        attempts: item.attempts + 1,
+        last_error: message.slice(0, 500),
+      }).eq('id', item.id);
+      if (permanent) {
+        invalid += 1;
+        await db.from('newsletter_subscribers').update({ status: 'invalid', unsubscribe_token_hash: null }).eq('id', subscriber.id);
+      } else failed += 1;
+    }
+  }
+  const { count: remaining } = await db.from('newsletter_sends')
+    .select('id', { count: 'exact', head: true }).eq('campaign_id', campaign.id).eq('status', 'queued');
+  const status = stopped ? 'sending' : (remaining || 0) === 0 ? 'sent' : 'sending';
+  await db.from('newsletter_campaigns').update({
+    status,
+    sent_at: status === 'sent' ? new Date().toISOString() : null,
+  }).eq('id', campaign.id);
+  return json({
+    ok: true, sent, failed, invalid, remaining: remaining || 0, stopped,
+    message: stopped
+      ? 'Envoi interrompu : jeton Gmail expiré. Régénérez le refresh token puis relancez l’envoi.'
+      : 'Lot traité.',
+  });
 }
 
 export async function handleAdminGet(request: NextRequest, segments: string[]) {
@@ -134,6 +292,45 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
     return json((data || []).map((item) => ({ ...item, createdAt: item.created_at })));
   }
 
+  if (route === 'visits') return getVisitsSeries(request);
+
+  if (route === 'newsletter/campaigns') {
+    const { data, error } = await db.from('newsletter_campaigns')
+      .select('id,subject,title,content,image_path,status,created_at,sent_at').order('created_at', { ascending: false }).limit(100);
+    if (error) return errorJson('Les campagnes newsletter sont indisponibles.', 503);
+    const campaigns = [];
+    for (const campaign of data || []) {
+      const { count } = await db.from('newsletter_sends').select('id', { count: 'exact', head: true }).eq('campaign_id', campaign.id);
+      const { count: sentCount } = await db.from('newsletter_sends').select('id', { count: 'exact', head: true }).eq('campaign_id', campaign.id).eq('status', 'sent');
+      campaigns.push({
+        ...campaign,
+        recipients: count || 0,
+        sentCount: sentCount || 0,
+        image: campaign.image_path ? db.storage.from('site-media').getPublicUrl(campaign.image_path).data.publicUrl : '',
+      });
+    }
+    return json(campaigns);
+  }
+
+  if (route === 'newsletter/subscribers/export') {
+    const { data, error } = await db.from('newsletter_subscribers')
+      .select('email,source,status,consented_at,created_at').order('created_at', { ascending: true }).limit(5000);
+    if (error) return errorJson('L’export des abonnés est indisponible.', 503);
+    const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const lines = ['email,source,status,consented_at,created_at'];
+    for (const row of data || []) {
+      lines.push([row.email, row.source, row.status, row.consented_at, row.created_at].map(escapeCsv).join(','));
+    }
+    return new Response(`\uFEFF${lines.join('\r\n')}`, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="laroche-newsletter-abonnes.csv"',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   if (route === 'settings') {
     const { data, error } = await db.from('site_settings').select('key,value').in('key', ['contact', 'social_links', 'youtube_channel']);
     if (error) return errorJson('Les paramètres sont indisponibles.', 503);
@@ -159,12 +356,36 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
     const channel = channelRow?.value as Record<string, unknown> | null;
     const base = process.env.SASPAY_API_BASE_URL || 'https://sandbox-api.saspay.me/api/v1';
     const sandbox = base.includes('sandbox-api.saspay.me');
+    const channelId = String(channel?.id || process.env.YOUTUBE_CHANNEL_ID || '');
+    const [gmail, telegram, saspay, youtube] = await Promise.all([
+      checkGmailConfiguration(),
+      checkTelegramConfiguration(),
+      checkSaspayConfiguration(),
+      (async () => {
+        if (!channelId) return { configured: false, active: false, detail: 'Identifiant de chaîne YouTube manquant.' };
+        try {
+          const response = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(8_000),
+          });
+          return response.ok
+            ? { configured: true, active: true, detail: 'Flux YouTube joignable.' }
+            : { configured: true, active: false, detail: `Flux YouTube en erreur (HTTP ${response.status}).` };
+        } catch {
+          return { configured: true, active: false, detail: 'Flux YouTube injoignable.' };
+        }
+      })(),
+    ]);
     return json({
-      saspay: { configured: Boolean(process.env.SASPAY_API_KEY && process.env.SASPAY_WEBHOOK_SECRET), environment: sandbox ? 'sandbox' : 'production' },
-      youtube: { configured: Boolean(channel?.id || process.env.YOUTUBE_CHANNEL_ID) },
-      telegram: { configured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) },
-      gmail: { configured: Boolean(process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN && process.env.GMAIL_SENDER) },
-      supabase: { configured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) },
+      saspay: { ...saspay, configured: Boolean(process.env.SASPAY_API_KEY && process.env.SASPAY_WEBHOOK_SECRET), environment: sandbox ? 'sandbox' : 'production' },
+      youtube,
+      telegram,
+      gmail,
+      supabase: {
+        configured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
+        active: true,
+        detail: 'Base Supabase joignable (requêtes admin en cours).',
+      },
       seo: {
         siteUrl: { configured: isPublicSiteUrlConfigured() },
         google: { configured: Boolean(process.env.GOOGLE_SITE_VERIFICATION) },
@@ -193,6 +414,9 @@ export async function handleAdminPost(request: NextRequest, segments: string[]) 
   if (route === 'news') return saveNews(request);
   if (route === 'videos') return saveVideo(request);
   if (route === 'newsletter/test') return sendNewsletterTest(request);
+  if (route === 'newsletter/campaigns') return createNewsletterCampaign(request, auth.admin!.userId);
+  if (route === 'newsletter/process') return processNewsletterCampaign(request);
+  if (route === 'newsletter/cleanup') return cleanupInvalidSubscribers(request);
   return errorJson('Route admin introuvable.', 404);
 }
 
@@ -226,6 +450,8 @@ export async function handleAdminPut(request: NextRequest, segments: string[]) {
   if (segments[0] === 'news' && segments.length === 2) {
     const id = idSchema.safeParse(segments[1]);
     if (!id.success) return errorJson('Actualité introuvable.', 404);
+    const contentType = request.headers.get('content-type') || '';
+    if (contentType.includes('multipart/form-data')) return saveNews(request, id.data);
     const body = await takeJson(request, 8_000);
     if (body.response) return body.response;
     const parsed = z.object({ status: z.enum(['published', 'hidden']) }).strict().safeParse(body.data);
@@ -261,6 +487,17 @@ export async function handleAdminDelete(request: NextRequest, segments: string[]
     if (plan.cover_path) await db.storage.from('site-media').remove([plan.cover_path]);
     if (plan.pdf_path) await db.storage.from('plans-private').remove([plan.pdf_path]);
     await notifyIndexNow(['/page/plans.html']);
+    return json({ ok: true });
+  }
+  if (segments[0] === 'news' && segments.length === 2) {
+    const id = idSchema.safeParse(segments[1]);
+    if (!id.success) return errorJson('Actualité introuvable.', 404);
+    const { data: item } = await db.from('news').select('image_path').eq('id', id.data).maybeSingle();
+    if (!item) return errorJson('Actualité introuvable.', 404);
+    const { error } = await db.from('news').delete().eq('id', id.data);
+    if (error) return errorJson('L’actualité ne peut pas être supprimée.', 503);
+    if (item.image_path) await db.storage.from('site-media').remove([item.image_path]);
+    await notifyIndexNow(['/page/news.html']);
     return json({ ok: true });
   }
   return errorJson('Route admin introuvable.', 404);
@@ -347,7 +584,7 @@ async function savePlan(request: NextRequest, adminUserId: string, id?: string) 
   catch { return errorJson('Les critères associés au plan sont invalides.', 400); }
   const parsedCriteria = z.record(z.string(), z.string().max(40)).safeParse(criteriaInput);
   if (!parsedCriteria.success) return errorJson('Les critères associés au plan sont invalides.', 400);
-  const allowedCriteria = new Set(['finish', 'location', ...quizCriteriaByCategory[type as typeof categories[number]]]);
+  const allowedCriteria = new Set(quizCriteriaByCategory[type as typeof categories[number]]);
   const quizCriteria: Record<string, string> = {};
   for (const [key, value] of Object.entries(parsedCriteria.data)) {
     if (!allowedCriteria.has(key) || !quizCriteriaValues[key]?.includes(value)) {
@@ -395,7 +632,7 @@ async function savePlan(request: NextRequest, adminUserId: string, id?: string) 
   return json({ ok: true, id: result.data.id }, id ? 200 : 201);
 }
 
-async function saveNews(request: NextRequest) {
+async function saveNews(request: NextRequest, id?: string) {
   const parsed = await formData(request);
   if (!parsed.ok) return parsed.response;
   const form = parsed.data;
@@ -407,20 +644,106 @@ async function saveNews(request: NextRequest) {
   const location = text(form, 'location', 180) || null;
   const status = text(form, 'status', 20) || 'hidden';
   if (!title || !summary || !date || !['published', 'hidden'].includes(status)) return errorJson('Vérifiez le titre, le résumé, la date et le statut.', 400);
-  let imagePath: string | null = null;
+  const db = getSupabaseAdmin();
+  let existing: { image_path: string | null } | null = null;
+  if (id) {
+    const result = await db.from('news').select('image_path').eq('id', id).maybeSingle();
+    existing = result.data;
+    if (result.error || !existing) return errorJson('Actualité introuvable.', 404);
+  }
+  let imagePath: string | null = existing?.image_path || null;
   const image = fileValue(form, 'image');
   if (image) {
     const uploaded = await uploadFile(image, 'site-media', `news/${randomUUID()}`, 'image');
     if (uploaded.error) return errorJson('Image invalide (JPEG, PNG, WebP ou AVIF, 2 Mo maximum).', 400);
     imagePath = uploaded.path;
   }
-  const { data, error } = await getSupabaseAdmin().from('news').insert({ title, category, summary, content, location, image_path: imagePath, published_on: date, status }).select('id').single();
+  const values = { title, category, summary, content, location, image_path: imagePath, published_on: date, status };
+  const result = id
+    ? await db.from('news').update(values).eq('id', id).select('id').single()
+    : await db.from('news').insert(values).select('id').single();
+  const { data, error } = result;
   if (error) {
-    if (imagePath) await getSupabaseAdmin().storage.from('site-media').remove([imagePath]);
+    if (imagePath && imagePath !== existing?.image_path) await db.storage.from('site-media').remove([imagePath]);
     return errorJson('L’actualité n’a pas pu être enregistrée.', 503);
   }
+  if (existing?.image_path && imagePath !== existing.image_path) await db.storage.from('site-media').remove([existing.image_path]);
   if (status === 'published') await notifyIndexNow(['/page/news.html']);
-  return json({ ok: true, id: data.id }, 201);
+  return json({ ok: true, id: data.id }, id ? 200 : 201);
+}
+
+async function createNewsletterCampaign(request: NextRequest, adminUserId: string) {
+  const parsed = await formData(request);
+  if (!parsed.ok) return parsed.response;
+  const form = parsed.data;
+  const subject = text(form, 'subject', 220);
+  const title = text(form, 'title', 220);
+  const content = text(form, 'content', 20_000);
+  if (!subject || !title || !content) return errorJson('Vérifiez l’objet, le titre et le contenu de la newsletter.', 400);
+  const db = getSupabaseAdmin();
+  let imagePath: string | null = null;
+  const image = fileValue(form, 'image');
+  if (image) {
+    const uploaded = await uploadFile(image, 'site-media', `newsletter/${randomUUID()}`, 'image');
+    if (uploaded.error) return errorJson('Image invalide (JPEG, PNG, WebP ou AVIF, 2 Mo maximum).', 400);
+    imagePath = uploaded.path;
+  }
+  const { data: campaign, error } = await db.from('newsletter_campaigns').insert({
+    subject, title, content, image_path: imagePath, status: 'sending', created_by: adminUserId,
+  }).select('id').single();
+  if (error || !campaign) {
+    if (imagePath) await db.storage.from('site-media').remove([imagePath]);
+    return errorJson('La campagne n’a pas pu être créée. Appliquez la migration Supabase du 29/12/2026 si elle est manquante.', 503);
+  }
+  // File d'envoi : un destinataire par abonné actif. Les adresses déjà
+  // marquées invalides ou désinscrites sont exclues ; les doublons sont
+  // impossibles (unicité de l'email + unicité campagne/abonné).
+  const { data: subscribers, error: subscribersError } = await db.from('newsletter_subscribers')
+    .select('id,email').eq('status', 'active').limit(5000);
+  if (subscribersError) return errorJson('La liste des destinataires est indisponible.', 503);
+  const rows = (subscribers || []).map((subscriber) => ({
+    campaign_id: campaign.id,
+    subscriber_id: subscriber.id,
+    email: subscriber.email,
+    status: 'queued',
+  }));
+  if (rows.length) {
+    const { error: insertError } = await db.from('newsletter_sends').insert(rows);
+    if (insertError) return errorJson('La file d’envoi n’a pas pu être créée.', 503);
+  }
+  return json({ ok: true, id: campaign.id, recipients: rows.length }, 201);
+}
+
+async function cleanupInvalidSubscribers(request: NextRequest) {
+  const body = await takeJson(request, 4_000);
+  if (body.response) return body.response;
+  const db = getSupabaseAdmin();
+  const { data, error } = await db.from('newsletter_subscribers')
+    .select('id,email,status').limit(5000);
+  if (error) return errorJson('Le nettoyage est indisponible.', 503);
+  const seen = new Set<string>();
+  let invalid = 0;
+  let duplicates = 0;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const toInvalidate: string[] = [];
+  for (const subscriber of data || []) {
+    const email = String(subscriber.email || '').trim().toLowerCase();
+    const duplicate = seen.has(email);
+    seen.add(email);
+    const malformed = !emailPattern.test(email) || email.length > 254;
+    if (subscriber.status === 'active' && (malformed || duplicate)) {
+      toInvalidate.push(subscriber.id);
+      if (malformed) invalid += 1;
+      if (duplicate) duplicates += 1;
+    }
+  }
+  if (toInvalidate.length) {
+    const { error: updateError } = await db.from('newsletter_subscribers')
+      .update({ status: 'invalid', unsubscribe_token_hash: null })
+      .in('id', toInvalidate);
+    if (updateError) return errorJson('Le nettoyage n’a pas pu être enregistré.', 503);
+  }
+  return json({ ok: true, invalid, duplicates, total: toInvalidate.length });
 }
 
 async function sendNewsletterTest(request: NextRequest) {

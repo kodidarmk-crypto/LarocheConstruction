@@ -82,6 +82,23 @@
             <span>Demandes de devis transmises</span>
           </article>
         </div>
+        <section class="admin-visits" aria-labelledby="visits-title">
+          <div class="admin-visits-head">
+            <div>
+              <h2 id="visits-title">Visites du site</h2>
+              <p class="admin-intro">Total sur la période : <strong id="visits-total">—</strong></p>
+            </div>
+            <div class="admin-visits-ranges" role="group" aria-label="Période du graphique des visites">
+              <button type="button" data-visit-range="24h" class="is-active">24 h</button>
+              <button type="button" data-visit-range="7d">7 jours</button>
+              <button type="button" data-visit-range="1m">1 mois</button>
+              <button type="button" data-visit-range="6m">6 mois</button>
+              <button type="button" data-visit-range="1y">1 an</button>
+            </div>
+          </div>
+          <canvas id="visits-chart" width="900" height="260" aria-label="Graphique des visites du site"></canvas>
+          <p class="admin-status" id="visits-status" role="status"></p>
+        </section>
         <div class="admin-notice">
           <strong>Sécurité</strong>
           <p>Les clés SasPay, Telegram, YouTube, Gmail et les identifiants d’administration ne sont jamais saisis ici. Ils restent dans les variables secrètes du serveur local et de Vercel.</p></div>
@@ -179,15 +196,59 @@ Type d’ouvrage;Nature du terrain;Échelle du projet</textarea></label></div><b
           <p class="eyebrow">CONTENU</p>
           <h2>Actualités & événements</h2>
         </div>
-        <button class="button button-gold admin-add" type="button" data-form="news-form">Nouvelle actualité <span>+</span></button>
+        <button class="button button-gold admin-add" type="button" data-form="news-form">Poster l’actualité <span>+</span></button>
       </div>
-      <form class="admin-form is-hidden" id="news-form" enctype="multipart/form-data"><h3>Publier une actualité</h3><div class="admin-form-grid"><label>Titre<input name="title" required></label><label>Catégorie<input name="category" required></label><label>Date<input name="date" type="date" required></label><label>Localisation<input name="location"></label><label class="admin-wide">Résumé<textarea name="summary" rows="3" required></textarea></label><label class="admin-wide">Contenu complet<textarea name="content" rows="8"></textarea></label><label>Image<input name="image" type="file" accept="image/*"></label><label>Statut<select name="status"><option value="published">Publié</option><option value="hidden">Masqué</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit">Enregistrer</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Titre</th><th>Catégorie</th><th>Date</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="news-table"><tr><td colspan="5">Chargement des actualités…</td></tr></tbody></table></div></div>
+      <form class="admin-form is-hidden" id="news-form" enctype="multipart/form-data"><h3 id="news-form-title">Poster l’actualité</h3><div class="admin-form-grid"><label>Titre<input name="title" required></label><label>Catégorie<input name="category" required></label><label>Date<input name="date" type="date" required></label><label>Localisation<input name="location"></label><label class="admin-wide">Résumé<textarea name="summary" rows="3" required></textarea></label><label class="admin-wide">Contenu complet<textarea name="content" rows="8"></textarea></label><label>Image<input name="image" type="file" accept="image/*"></label><label>Statut<select name="status"><option value="published">Publié</option><option value="hidden">Masqué</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit" id="news-submit">Poster l’actualité</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Titre</th><th>Catégorie</th><th>Date</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="news-table"><tr><td colspan="5">Chargement des actualités…</td></tr></tbody></table></div></div>
 
-      <div class="admin-panel" id="panel-videos"><div class="admin-heading"><div><p class="eyebrow">RÉALISATIONS</p><h2>Vidéos YouTube</h2></div></div><p class="admin-intro">Les vidéos sont publiées depuis YouTube Studio et synchronisées automatiquement, avec une vérification du flux toutes les 5 secondes. Cette page affiche les statistiques disponibles sans permettre l’envoi d’une vidéo.</p><form class="admin-form is-hidden youtube-admin-upload" id="video-form" data-endpoint="/api/admin/videos"><div class="admin-form-grid"><label class="admin-wide">Lien YouTube<input name="url" type="url" placeholder="https://www.youtube.com/shorts/..." required></label><label>Titre<input name="title" required></label><label>Date de publication<input name="date" type="date" required></label><label class="admin-wide">Description<textarea name="description" rows="3"></textarea></label><label>Statut<select name="status"><option value="published">Publié</option><option value="hidden">Masqué</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit">Publier la vidéo</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr>      <th>Vidéo</th><th>Date</th><th>Vues</th><th>Statut</th><th>Source</th></tr></thead><tbody id="videos-table"><tr>      <td colspan="5">Chargement des vidéos…</td></tr></tbody></table></div></div>
+      <div class="admin-panel" id="panel-videos"><div class="admin-heading"><div><p class="eyebrow">RÉALISATIONS</p><h2>Vidéos YouTube</h2></div></div><p class="admin-intro">Les vidéos sont publiées depuis YouTube Studio et synchronisées automatiquement, grâce à un cache court de 5 minutes, sans redéploiement. Cette page affiche les vidéos actuellement synchronisées.</p><form class="admin-form is-hidden youtube-admin-upload" id="video-form" data-endpoint="/api/admin/videos"><div class="admin-form-grid"><label class="admin-wide">Lien YouTube<input name="url" type="url" placeholder="https://www.youtube.com/shorts/..." required></label><label>Titre<input name="title" required></label><label>Date de publication<input name="date" type="date" required></label><label class="admin-wide">Description<textarea name="description" rows="3"></textarea></label><label>Statut<select name="status"><option value="published">Publié</option><option value="hidden">Masqué</option></select></label></div><div class="admin-form-actions"><button class="button button-gold" type="submit">Publier la vidéo</button><button class="button button-outline dark-outline admin-cancel" type="button">Annuler</button></div><p class="admin-status" role="status"></p></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr>      <th>Vidéo</th><th>Date</th><th>Vues</th><th>Statut</th><th>Source</th></tr></thead><tbody id="videos-table"><tr>      <td colspan="5">Chargement des vidéos…</td></tr></tbody></table></div></div>
 
       <div class="admin-panel" id="panel-integrations"><p class="eyebrow">SERVICES</p><h2>État des intégrations</h2><p class="admin-intro">Les secrets sont configurés dans <code>.env.local</code> pour le développement ou dans les variables d’environnement privées de Vercel. Cette page n’affiche que leur état de configuration, jamais leur valeur.</p><ul class="integration-status-list" id="integration-status"><li>Chargement de l’état des services…</li></ul><p class="admin-intro">Pour terminer le référencement, définissez l’URL publique HTTPS et les jetons de vérification dans les variables de production de Vercel. Enregistrez ensuite le domaine dans <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Google Search Console</a> et <a href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">Bing Webmaster Tools</a>, puis soumettez le sitemap. IndexNow signale les pages modifiées aux moteurs participants, sans garantir leur exploration ni leur indexation.</p><p class="admin-notice">En mode local, les services externes restent désactivés tant qu’aucune clé de test n’est configurée. Ne copiez jamais un secret dans un champ de formulaire ou dans le dépôt Git.</p></div>
 
-      <div class="admin-panel" id="panel-newsletter"><p class="eyebrow">ABONNÉS</p><h2>Newsletter</h2><p class="admin-intro">Cette liste conserve uniquement les adresses ayant donné leur consentement. Le bouton d’essai envoie un message de contrôle, pas une campagne groupée.</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Email</th><th>Inscription</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="subscribers-table"><tr><td colspan="4">Chargement des abonnés…</td></tr></tbody></table></div><form class="admin-form compact-form" data-endpoint="/api/admin/newsletter/test"><label>Envoyer un test à<input type="email" name="email" required></label><button class="button button-gold" type="submit">Envoyer un email de test</button><p class="admin-status" role="status"></p></form></div>
+      <div class="admin-panel" id="panel-newsletter">
+        <div class="admin-heading">
+          <div>
+            <p class="eyebrow">NEWSLETTER</p>
+            <h2>Composer un envoi</h2>
+          </div>
+          <button class="button button-outline dark-outline" type="button" id="show-subscribers">Voir les abonnés</button>
+        </div>
+        <p class="admin-intro">La campagne est ajoutée à la file d’envoi puis envoyée par lots aux abonnés actifs. Chaque email contient un lien personnel de désinscription en pied de message. Les adresses invalides ou en doublon sont désinscrites automatiquement.</p>
+        <form class="admin-form" id="newsletter-compose-form" enctype="multipart/form-data">
+          <div class="admin-form-grid">
+            <label>Objet de l’email<input name="subject" required maxlength="220" placeholder="Ex. Nos nouvelles réalisations à Douala"></label>
+            <label>Titre dans l’email<input name="title" required maxlength="220" placeholder="Ex. Laroche Construction — novembre 2026"></label>
+            <label>Image (optionnel)<input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>
+            <label class="admin-wide">Contenu<textarea name="content" rows="8" required placeholder="Rédigez le message de la newsletter…"></textarea></label>
+          </div>
+          <div class="admin-form-actions">
+            <button class="button button-gold" type="submit">Envoyer la newsletter</button>
+            <button class="button button-outline dark-outline" type="button" id="newsletter-cleanup">Nettoyer les adresses invalides</button>
+          </div>
+          <p class="admin-status" role="status"></p>
+        </form>
+        <form class="admin-form compact-form" data-endpoint="/api/admin/newsletter/test">
+          <label>Envoyer un test à<input type="email" name="email" required></label>
+          <button class="button button-gold" type="submit">Envoyer un email de test</button>
+          <p class="admin-status" role="status"></p>
+        </form>
+        <h3 class="admin-subheading">Campagnes envoyées</h3>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Objet</th><th>Destinataires</th><th>Envoyés</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead><tbody id="campaigns-table"><tr><td colspan="6">Chargement des campagnes…</td></tr></tbody></table></div>
+      </div>
+
+      <div class="admin-panel" id="panel-subscribers">
+        <div class="admin-heading">
+          <div>
+            <p class="eyebrow">ABONNÉS</p>
+            <h2>Liste des abonnés</h2>
+          </div>
+          <div class="admin-form-actions">
+            <a class="button button-outline dark-outline" href="/api/admin/newsletter/subscribers/export">Exporter en CSV</a>
+            <button class="button button-outline dark-outline" type="button" id="back-to-newsletter">Retour à la composition</button>
+          </div>
+        </div>
+        <p class="admin-intro">Cette liste conserve uniquement les adresses ayant donné leur consentement. Les adresses invalides sont marquées « Invalide » et exclues des envois.</p>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Email</th><th>Inscription</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="subscribers-table"><tr><td colspan="4">Chargement des abonnés…</td></tr></tbody></table></div>
+      </div>
 
       <div class="admin-panel" id="panel-settings"><p class="eyebrow">IDENTITÉ</p><h2>Coordonnées du site</h2><form class="admin-form" data-endpoint="/api/admin/settings"><div class="admin-form-grid"><label>Adresse email<input name="email" type="email" value="larocheconstruction19@gmail.com"></label><label>Téléphone<input name="phone" value="+237 656 70 80 07"></label><label class="admin-wide">Adresse<textarea name="address" rows="2">Makepe, Douala, Cameroun</textarea></label><label>WhatsApp<input name="whatsapp" type="url" value="https://wa.me/237656708007"></label><label>Facebook<input name="facebook" type="url"></label><label>Instagram<input name="instagram" type="url"></label><label>LinkedIn<input name="linkedin" type="url"></label><label>TikTok<input name="tiktok" type="url"></label><label>YouTube<input name="youtube" type="url"></label><label>X<input name="x" type="url"></label><label class="admin-wide">Chaîne YouTube des réalisations<input name="youtubeChannelUrl" type="url" value="https://www.youtube.com/channel/UCV-Jtu_zpf4S87n9GyTrcDw"></label><label class="admin-wide">Identifiant de chaîne YouTube<input name="youtubeChannelId" value="UCV-Jtu_zpf4S87n9GyTrcDw"></label><label class="admin-wide">Identifiants des vidéos<textarea name="youtubeVideoIds" rows="3" placeholder="Un identifiant YouTube par ligne"></textarea></label></div><button class="button button-gold" type="submit">Enregistrer les coordonnées et les vidéos</button><p class="admin-status" role="status"></p></form></div>
     </section>

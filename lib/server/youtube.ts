@@ -44,7 +44,7 @@ async function getYouTubeVideos(channelId: string) {
   const url = new URL(YOUTUBE_FEED);
   url.searchParams.set('channel_id', channelId);
   const response = await fetch(url, {
-    next: { revalidate: 5 },
+    next: { revalidate: 300 },
     redirect: 'error',
     signal: AbortSignal.timeout(8_000),
   });

@@ -1246,7 +1246,12 @@ button:disabled,
   .footer-bottom { flex-direction: column; gap: 12px; }
   .footer-bottom a { margin: 0 16px 0 0; }
   .services-hero,
-  .realizations-page .realizations-hero { align-items: flex-start; height: auto; min-height: 640px; padding: 150px 6vw 70px; text-align: left; }
+  .realizations-page .realizations-hero {
+    align-items: flex-start; 
+    height: auto; 
+    min-height: 640px; 
+    padding: 150px 6vw 70px; 
+    text-align: left;}
   .services-hero h1 { font-size: clamp(44px,11vw,70px); }
   .service-detail-list { padding: 65px 6vw 75px; }
   .service-detail-card,
@@ -1271,7 +1276,26 @@ button:disabled,
   .process-phase { gap: 28px; grid-template-columns: 1fr; padding: 50px 0; }
   .process-phase.reverse .phase-image,
   .process-phase.reverse .phase-content { order: initial; }
-  .phase-image { min-height: 300px; }
+  .phase-image { min-height: 300px;
+    position: relative !important;
+    height: 380px !important;
+    overflow: hidden !important;
+    width: 100% !important;
+  }
+  .phase-image img {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center top !important;
+    display: block !important;
+  }
+   .phase-image span {
+    position: absolute;
+    z-index: 2;
+  }
   .phase-content { max-width: none; }
   .contact-content { gap: 38px; grid-template-columns: 1fr; padding: 65px 6vw 80px; }
   .contact-socials { padding: 28px 22px; }
@@ -1371,13 +1395,13 @@ button:disabled,
 
   /* Accueil : concentrer le premier écran sur la promesse et ses deux actions. */
   .hero { min-height: 600px; }
-  .hero-image { object-position: 35% 28%; }
-  .hero-shade { background: linear-gradient(90deg,rgba(8,17,29,.88),rgba(8,17,29,.64) 58%,rgba(8,17,29,.30)); }
+  .hero-image { object-position: 65% 28%; }
+  .hero-shade { background: linear-gradient(90deg,rgba(8,17,29,.65),rgba(8,17,29,.00) 58%,rgba(8,17,29,.00)); }
   .hero-content {
     left: 6vw;
     max-width: min(70vw, 430px);
     right: auto;
-    top: 25%;
+    top: 55%;
   }
   .hero-content > .eyebrow,
   .hero-content > .hero-copy { display: none; }
@@ -1575,7 +1599,7 @@ button:disabled,
   .site-header .header-cta { padding: 9px 7px; }
   .site-header .header-cta::before { font-size: 10px; }
   .site-header .menu-toggle { flex-basis: 40px; height: 44px; width: 40px; }
-  .hero-content { top: 23%; }
+  .hero-content { top: 55% !important; }
   .hero-content h1 { font-size: clamp(37px,10.5vw,44px); }
   .hero-actions .button { font-size: 11px; letter-spacing: .05em; }
   .stat-grid { column-gap: 6px; }
@@ -1645,12 +1669,10 @@ button:disabled,
   .service-single-hero-gc,
   .service-single-hero-gp,
   .reno-single-hero,
-  .services-hero,
-  .realizations-page .realizations-hero,
   .process-intro,
   .news-detail-hero {
     align-items: flex-end;
-    background-position: var(--mobile-hero-x, center) var(--mobile-hero-position, 38%);
+    background-position: center top !important;
     background-repeat: no-repeat;
     background-size: cover;
     height: 100svh;
@@ -1658,21 +1680,72 @@ button:disabled,
     padding: 104px 6vw 42px !important;
     text-align: left;
   }
+  .services-hero{
+    align-items: flex-start;
+    text-align: left;
+    height: 100svh;
+    min-height: 620px;
+    padding: 104px 6vw 42px;
+    background-image:
+      linear-gradient(0deg, rgba(8,17,29,.0), rgba(8,17,29,.52) 50%, rgba(8,17,29,.08));
+    background-position: 7.5% center;
+  }
+  .realizations-page .realizations-hero{
+    align-items: flex-start;
+    text-align: left;
+    height: 100svh;
+    min-height: 620px;
+    padding: 104px 6vw 42px;
+    background-image:
+      linear-gradient(0deg, rgba(8,17,29,.0), rgba(8,17,29,.52) 50%, rgba(8,17,29,.08)),
+      url('../Images/9fb36600-dd07-11f1-bb2d-252a6e0e4e49.png');
+    background-position: 15% center;
+  }
+  .realizations-hero h1 {
+    font-size: clamp(36px, 9.5vw, 48px);
+    line-height: 1.06;
+    margin-bottom: 18px;
+  }
+  .realizations-hero br {
+    display: none;   /* laisse le titre se couper naturellement */
+  }
+  .realizations-hero > p:not(.eyebrow) {
+    font-size: 15px;
+    line-height: 1.55;
+    margin-top: 14px;
+  }
+  .realizations-socials {
+    margin: 14px 0 0;
+    gap: 9px;
+  }
+  .realizations-socials a {
+    height: 34px;
+    width: 34px;
+  }
 
   .service-single-hero,
   .service-single-hero-gc,
   .service-single-hero-gp,
   .reno-single-hero,
-  .services-hero,
-  .realizations-page .realizations-hero,
-  .process-intro {
+  .realizations-page .realizations-hero{
     background-image: linear-gradient(0deg, rgba(8,17,29,.9), rgba(8,17,29,.55) 48%, rgba(8,17,29,.08));
     justify-content: flex-end;
   }
-
+   .services-hero {
+    background-image: linear-gradient(0deg, rgba(8, 17, 29, 0.55), rgba(8, 17, 29, 0.25) 55%, rgba(8, 17, 29, 0.10)),
+      var(--mobile-hero-image) !important;
+      justify-content: flex-end;
+  }
+  .process-intro {
+    background-position: 26% 35% !important;
+    background-size: cover !important;
+    background-repeat: no-repeat !important;
+    background-image: linear-gradient(0deg, rgba(8,17,29,.9), rgba(8,17,29,.55) 48%, rgba(8,17,29,.08));
+    justify-content: flex-end;
+  }
   .services-hero {
     --mobile-hero-image: url('../Images/9f499f80-dfab-11f1-a9c7-41876fb2aeb3.png');
-    --mobile-hero-x: 0%;
+    --mobile-hero-x: 7.5%;
     --mobile-hero-position: 44%;
   }
   .realizations-page .realizations-hero {
@@ -1897,4 +1970,68 @@ button:disabled,
   .video-player-controls .button { font-size: 11px; padding: 10px 7px; }
   .video-player-count { font-size: 13px; text-align: center; }
   .admin-form label { font-size: 12px; }
+}
+
+/* ===== Page Plans : cartes propres + filtres (V1.1) ===== */
+.plans-filter-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.plan-card{background:var(--white);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 15px rgba(0,0,0,.04);display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:24px}
+.plan-card .plan-image-button{align-items:flex-start;background:none;border:0;cursor:pointer;display:flex;flex-direction:column;padding:0;text-align:left;width:100%}
+.plan-card .plan-image{border-radius:4px;height:220px;margin-bottom:18px;object-fit:cover;width:100%}
+.plan-card .plan-preview-hint{color:var(--muted);font-size:12px;margin-bottom:14px}
+.plan-card-type{margin-bottom:8px}
+.plan-card-title{color:var(--navy);font-size:22px;margin:0 0 10px}
+.plan-card-desc{color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:18px}
+.plan-card-actions{align-items:center;display:flex;gap:10px;margin-top:auto}
+.plan-card-actions .button{font-size:11px;padding:12px 18px}
+@media (max-width:760px){
+  .plan-grid{gap:14px;grid-template-columns:1fr;padding:42px 6vw}
+  .plan-card{padding:18px}
+  .plan-card .plan-image{height:190px}
+  .plan-card-actions .button{flex:1;justify-content:center}
+  .plans-filter-actions .button{flex:1;justify-content:center}
+}
+
+/* ===== Réalisations : défilement vertical type Reels (V1.1) ===== */
+.reels-feed{display:flex;flex-direction:column;gap:28px;scroll-snap-type:y proximity}
+.reel-panel{margin:0 auto;max-width:420px;scroll-snap-align:start;width:100%}
+.reel-frame{aspect-ratio:9/16;overflow:hidden;position:relative;width:100%}
+.reel-frame iframe{border:0;height:100%;left:0;position:absolute;top:0;width:100%}
+.reel-poster{height:100%;left:0;object-fit:cover;position:absolute;top:0;width:100%}
+.reel-title{color:var(--navy);font-size:15px;font-weight:600;line-height:1.45;margin-top:12px;text-align:center}
+@media (max-width:760px){
+  .reel-panel{max-width:none}
+}
+
+/* ===== Administration : lisibilité, visites, newsletter, services (V1.1) ===== */
+.admin-page{font-size:17px}
+.admin-content h1{font-size:34px}
+.admin-content h2{font-size:27px}
+.admin-content h3{font-size:21px}
+.admin-intro{font-size:17px;line-height:1.6}
+.admin-table{font-size:16px}
+.admin-table th{font-size:14px;letter-spacing:.04em}
+.admin-form label{font-size:16px}
+.admin-form input,.admin-form select,.admin-form textarea{font-size:16px}
+.admin-tab{font-size:17px;padding:14px 16px}
+.admin-stats article strong{font-size:34px}
+.admin-stats article span{font-size:15px}
+.admin-status{font-size:16px}
+.service-badge{border-radius:999px;display:inline-block;font-size:13px;font-weight:700;padding:3px 12px;vertical-align:middle}
+.service-badge.is-active{background:#e3f4e8;color:#146c2e}
+.service-badge.is-inactive{background:#fdecec;color:#a11b1b}
+.integration-status-list li{font-size:17px;line-height:1.55;padding:12px 0}
+.integration-status-list small{color:var(--muted);font-size:14px}
+.admin-visits{background:#fff;border:1px solid #e3e0d8;border-radius:12px;margin:28px 0;padding:22px}
+.admin-visits-head{align-items:flex-start;display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between}
+.admin-visits-ranges{display:flex;flex-wrap:wrap;gap:8px}
+.admin-visits-ranges button{background:#fff;border:1px solid #c9c2b2;border-radius:999px;cursor:pointer;font-size:15px;font-weight:600;padding:8px 16px}
+.admin-visits-ranges button.is-active{background:var(--navy);border-color:var(--navy);color:#fff}
+#visits-chart{height:auto;margin-top:14px;max-width:100%;width:100%}
+.admin-subheading{margin:28px 0 12px}
+@media (max-width:760px){
+  .admin-page{font-size:16px}
+  .admin-content h1{font-size:28px}
+  .admin-content h2{font-size:23px}
+  .admin-visits{padding:16px}
+  .admin-form-actions{flex-wrap:wrap}
 }

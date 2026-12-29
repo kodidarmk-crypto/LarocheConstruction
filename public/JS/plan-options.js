@@ -5,26 +5,59 @@ window.LAROCHE_PLAN_OPTIONS = {
     { value: '200-300', label: '200 à 300 m²' },
     { value: 'over-300', label: '300 m² ou plus' }
   ],
-  common: [
-    {
-      name: 'finish',
-      label: 'Finition',
-      options: [
-        { value: 'essential', label: 'Essentiel' },
-        { value: 'comfort', label: 'Confort' },
-        { value: 'premium', label: 'Premium' }
-      ]
-    },
-    {
-      name: 'location',
-      label: 'Localisation',
-      options: [
-        { value: 'douala', label: 'Douala' },
-        { value: 'other-cameroon', label: 'Autre ville au Cameroun' },
-        { value: 'other', label: 'Hors du Cameroun' }
-      ]
-    }
-  ],
+  // Catalogue filters (page « Trouver un plan »). The project quiz in
+  // JS/project.js keeps using the type groups below (with costs) to build
+  // its estimate; only the fields listed in catalogueGroups are shown as
+  // catalogue filters.
+  catalogueGroups: {
+    residential: [
+      { name: 'bedrooms', label: 'Nombre de chambres', options: [
+        { value: '1-2', label: '1 à 2 chambres' },
+        { value: '3', label: '3 chambres' },
+        { value: '4-plus', label: '4 chambres ou plus' }
+      ] },
+      { name: 'bathrooms', label: 'Nombre de douches / toilettes', options: [
+        { value: '1-2', label: '1 à 2' },
+        { value: '3', label: '3' },
+        { value: '4-plus', label: '4 ou plus' }
+      ] }
+    ],
+    commercial: [
+      { name: 'activity', label: 'Type d’activité', options: [
+        { value: 'office', label: 'Bureaux' },
+        { value: 'retail', label: 'Commerce / boutique' },
+        { value: 'hospitality', label: 'Restaurant / hôtellerie' }
+      ] },
+      { name: 'commercial-levels', label: 'Nombre de niveaux', options: [
+        { value: 'one', label: 'Un niveau' },
+        { value: 'two', label: 'Deux niveaux' },
+        { value: 'multi', label: 'Trois niveaux ou plus' }
+      ] }
+    ],
+    industrial: [
+      { name: 'industrial-use', label: 'Type de bâtiment', options: [
+        { value: 'warehouse', label: 'Entrepôt / stockage' },
+        { value: 'workshop', label: 'Atelier / production' },
+        { value: 'technical', label: 'Bâtiment technique' }
+      ] },
+      { name: 'industrial-levels', label: 'Organisation', options: [
+        { value: 'single', label: 'Plain-pied' },
+        { value: 'mixed', label: 'Niveaux ou mezzanine' }
+      ] }
+    ],
+    civil: [
+      { name: 'civil-work', label: 'Type d’ouvrage', options: [
+        { value: 'foundation', label: 'Fondations / terrassement' },
+        { value: 'road', label: 'Route / voirie' },
+        { value: 'network', label: 'Réseaux / assainissement' }
+      ] },
+      { name: 'civil-terrain', label: 'Nature du terrain', options: [
+        { value: 'accessible', label: 'Terrain accessible' },
+        { value: 'difficult', label: 'Terrain difficile' }
+      ] }
+    ]
+  },
+  common: [],
   types: {
     residential: {
       label: 'Construction résidentielle',
