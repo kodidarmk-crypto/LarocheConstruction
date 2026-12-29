@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/webhooks/saspay/",
+      "destination": "/api/webhooks/saspay"
+    },
+    {
       "source": "/services",
       "destination": "/page/services.html"
     },

@@ -158,6 +158,29 @@ test("le webhook SasPay accepte l'événement de test webhook.test après vérif
   assert.match(handlers, /if \(!validSaspayWebhook\(rawBody, signature, timestamp, secret\)\) return errorJson\('Signature de webhook invalide\.', 401\)/);
 });
 
+test("l'URL webhook avec slash final est réécrite sans redirection 308 par Vercel", async () => {
+  const vercel = JSON.parse(await source('vercel.json'));
+  assert.ok(vercel.rewrites.some((r) => r.source === '/api/webhooks/saspay/' && r.destination === '/api/webhooks/saspay'));
+});
+
+test('les pays ouverts SasPay et la carte bancaire sont proposés au checkout et validés côté serveur', async () => {
+  const [page, script, handlers] = await Promise.all([
+    source('page/plans.html'),
+    source('JS/plans.js'),
+    source('lib/server/public-handlers.ts'),
+  ]);
+  for (const code of ['CM', 'BJ', 'BF', 'CI', 'ML', 'NE', 'SN', 'TG', 'CARD']) {
+    assert.match(page, new RegExp(`value="${code}"`));
+    assert.match(handlers, new RegExp(`${code}: \\{ currency:`));
+  }
+  assert.match(page, /Carte bancaire internationale/);
+  assert.match(script, /country: document\.querySelector\('#order-country'\)/);
+  assert.match(handlers, /country: z\.enum\(\['CM', 'BJ', 'BF', 'CI', 'ML', 'NE', 'SN', 'TG', 'CARD'\]\)\.default\('CM'\)/);
+  assert.match(handlers, /country: input\.data\.country === 'CARD' \? 'XX' : input\.data\.country/);
+  assert.match(handlers, /const isCardUsd = currency === 'USD'/);
+  assert.match(handlers, /\['XAF', 'XOF'\]\.includes\(order\.currency\)/);
+});
+
 test('les tables privées Supabase restent isolées par RLS et ne sont pas lisibles par anon', async () => {
   const schema = await source('supabase/schema.sql');
   for (const table of ['project_leads', 'plan_orders', 'payment_events', 'newsletter_subscribers']) {

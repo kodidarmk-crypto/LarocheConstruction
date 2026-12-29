@@ -383,6 +383,7 @@
       name: `${document.querySelector('#order-first-name').value} ${document.querySelector('#order-last-name').value}`.trim(),
       email: document.querySelector('#order-email').value,
       phone: document.querySelector('#order-phone').value,
+      country: document.querySelector('#order-country')?.value || 'CM',
       price: document.querySelector('#order-plan-price').value
     };
     const newsletterConsent = document.querySelector('#plan-newsletter-consent').checked;

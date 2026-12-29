@@ -101,7 +101,7 @@
         </div>
         <p class="eyebrow">ACHAT DE PLAN</p>
         <h2 id="plan-order-title">Commander ce plan</h2>
-        <p id="plan-order-desc">Renseignez vos coordonnées. Le paiement sera effectué sur la page sécurisée SasPay.</p>
+        <p id="plan-order-desc">Renseignez vos coordonnées. Le paiement (Mobile Money ou carte bancaire) sera effectué sur la page sécurisée SasPay, dans le pays de votre choix.</p>
         <input type="hidden" name="planId" id="order-plan-id">
         <input type="hidden" name="planName" id="order-plan-name">
         <input type="hidden" name="price" id="order-plan-price">
@@ -110,6 +110,19 @@
           <label><span>Prénom</span><input name="first_name" id="order-first-name" autocomplete="given-name" placeholder="Votre prénom" required></label>
           <label><span>Adresse email</span><input name="email" id="order-email" type="email" autocomplete="email" placeholder="nom@exemple.com" required></label>
           <label><span>Téléphone / WhatsApp</span><input name="phone" id="order-phone" type="tel" autocomplete="tel" inputmode="tel" pattern="(?=(?:\D*\d){7,15}\D*$)\+?[0-9\s\(\)\.\-]{7,24}" title="Saisissez 7 à 15 chiffres, avec éventuellement l’indicatif pays." maxlength="24" placeholder="+237 6XX XX XX XX" required></label>
+          <label><span>Pays et moyen de paiement</span>
+            <select name="country" id="order-country">
+              <option value="CM" selected>Cameroun — Mobile Money (MTN, Orange)</option>
+              <option value="BJ">Bénin — Mobile Money (MTN, Moov, Celtiis)</option>
+              <option value="BF">Burkina Faso — Mobile Money (Orange, Moov)</option>
+              <option value="CI">Côte d’Ivoire — Mobile Money (Orange, MTN, Moov, Wave)</option>
+              <option value="ML">Mali — Mobile Money (Orange, Moov)</option>
+              <option value="NE">Niger — Mobile Money (Airtel)</option>
+              <option value="SN">Sénégal — Mobile Money (Orange, Wave, Free, Wizall)</option>
+              <option value="TG">Togo — Mobile Money (Moov, Togocel)</option>
+              <option value="CARD">Carte bancaire internationale (Visa / Mastercard)</option>
+            </select>
+          </label>
         </div>
         <label class="lead-consent plan-order-consent">
           <input type="checkbox" name="newsletter_consent" id="plan-newsletter-consent">

@@ -27,7 +27,23 @@ const leadSchema = z.object({
   estimate: z.object({ amount: z.coerce.number().int().nonnegative().max(2_000_000_000).optional(), display: z.string().max(100).optional() }).strict().default({}),
   quiz: z.record(z.string(), z.string().max(200)).default({}),
   newsletter_consent: z.boolean().default(false),
-}).strict();
+  }).strict();
+// Pays ouverts au paiement mobile money chez SasPay (documentation officielle
+// "Pays, réseaux et formats") + carte bancaire internationale (réseau global
+// "card", conversion automatique par SasPay). Les plans sont tarifés en FCFA :
+// pour les pays XOF/XAF le montant numérique est conservé, les autres pays
+// passent par la carte.
+const SASPAY_COUNTRIES: Record<string, { currency: string; label: string }> = {
+  CM: { currency: 'XAF', label: 'Cameroun — Mobile Money (MTN, Orange)' },
+  BJ: { currency: 'XOF', label: 'Bénin — Mobile Money (MTN, Moov, Celtiis)' },
+  BF: { currency: 'XOF', label: 'Burkina Faso — Mobile Money (Orange, Moov)' },
+  CI: { currency: 'XOF', label: 'Côte d’Ivoire — Mobile Money (Orange, MTN, Moov, Wave)' },
+  ML: { currency: 'XOF', label: 'Mali — Mobile Money (Orange, Moov)' },
+  NE: { currency: 'XOF', label: 'Niger — Mobile Money (Airtel)' },
+  SN: { currency: 'XOF', label: 'Sénégal — Mobile Money (Orange, Wave, Free, Wizall)' },
+  TG: { currency: 'XOF', label: 'Togo — Mobile Money (Moov, Togocel)' },
+  CARD: { currency: 'XAF', label: 'Carte bancaire internationale (Visa / Mastercard)' },
+};
 const orderSchema = z.object({
   plan_id: z.string().uuid(),
   client_request_id: z.string().uuid(),
@@ -36,6 +52,7 @@ const orderSchema = z.object({
   name: z.string().trim().max(200).optional(),
   email: emailSchema,
   phone: phoneSchema,
+  country: z.enum(['CM', 'BJ', 'BF', 'CI', 'ML', 'NE', 'SN', 'TG', 'CARD']).default('CM'),
   plan_name: z.string().max(160).optional(),
   price: z.union([z.number(), z.string().max(30)]).optional(),
 }).strict();
@@ -400,7 +417,7 @@ async function createPlanOrder(request: NextRequest) {
     email: input.data.email,
     phone: input.data.phone,
     amount: Number(plan.price),
-    currency: 'XAF',
+    currency: SASPAY_COUNTRIES[input.data.country].currency,
     status: 'pending',
     delivery_status: 'pending',
   }).select('id,amount,currency').single();
@@ -420,8 +437,8 @@ async function createPlanOrder(request: NextRequest) {
       method: 'POST',
       body: JSON.stringify({
         amount: String(order.amount),
-        currency: 'XAF',
-        country: 'CM',
+        currency: order.currency,
+        country: input.data.country === 'CARD' ? 'XX' : input.data.country,
         customer_email: input.data.email,
         customer_name: `${input.data.first_name} ${input.data.last_name}`.trim(),
         customer_phone: input.data.phone,
@@ -640,6 +657,10 @@ async function handleSaspayWebhook(request: NextRequest) {
     // accusé de réception sans traitement.
     return json({ received: true, test: true }, 200);
   }
+  if (!hasSignatureHeaders && (String(payload.type || '') === 'webhook.test' || String(payload.event_type || '') === 'webhook.test')) {
+    // Forme alternative de l'événement de test SasPay ({"type":"webhook.test"}).
+    return json({ received: true, test: true }, 200);
+  }
   const secret = process.env.SASPAY_WEBHOOK_SECRET;
   if (!secret) return errorJson('Webhook non configuré.', 503);
   if (!validSaspayWebhook(rawBody, signature, timestamp, secret)) return errorJson('Signature de webhook invalide.', 401);
@@ -666,7 +687,7 @@ async function handleSaspayWebhook(request: NextRequest) {
   const { data: order, error } = await db.from('plan_orders')
     .select('id,amount,currency,status,saspay_session_id')
     .eq('id', orderId).maybeSingle();
-  if (error || !order || order.currency !== 'XAF') return json({ received: true, matched: false }, 200);
+  if (error || !order || !['XAF', 'XOF'].includes(order.currency)) return json({ received: true, matched: false }, 200);
 
   const providerTransactionId = cleanText(data.id || '', 200);
   const providerStatus = payload.event === 'transaction.success' ? 'SUCCESS' : payload.event === 'transaction.cancelled' ? 'CANCELLED' : 'FAILED';
@@ -677,7 +698,15 @@ async function handleSaspayWebhook(request: NextRequest) {
     const status = String(verified.status || '').toUpperCase();
     const amount = Number(verified.requested_amount ?? verified.amount);
     const currency = String(verified.currency || '').toUpperCase();
-    if (status !== providerStatus || !Number.isSafeInteger(Math.round(amount)) || Math.round(amount) !== Number(order.amount) || currency !== order.currency) {
+    // Mobile money : montant et devise doivent correspondre exactement à la
+    // commande. Carte bancaire : SasPay convertit automatiquement en USD
+    // (réseau global "card") — on exige alors le statut vérifié concordant et
+    // un montant positif, la conversion plateforme faisant foi.
+    const isCardUsd = currency === 'USD';
+    const amountMatches = isCardUsd
+      ? Number.isFinite(amount) && amount > 0
+      : Number.isSafeInteger(Math.round(amount)) && Math.round(amount) === Number(order.amount);
+    if (status !== providerStatus || !amountMatches || (!isCardUsd && currency !== order.currency)) {
       return errorJson('La vérification distante ne correspond pas à la commande.', 409);
     }
     const eventType = String(payload.event);
