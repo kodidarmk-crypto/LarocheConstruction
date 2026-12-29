@@ -13,6 +13,11 @@ async function route(request: NextRequest, context: RouteContext, method: 'GET' 
   try {
     const { segments } = await context.params;
     if (!segments?.length) return errorJson('Route introuvable.', 404);
+    // SasPay peut valider l'URL avec ou sans barre oblique finale : normaliser
+    // "saspay/" en "saspay" pour éviter la redirection 308 de Next.js, que
+    // beaucoup de validateurs de webhook refusent.
+    if (segments[segments.length - 1] === '') segments.pop();
+    if (!segments?.length) return errorJson('Route introuvable.', 404);
     const isSaspayWebhook = method === 'POST' && segments.length === 2 && segments[0] === 'webhooks' && segments[1] === 'saspay';
     if (method !== 'GET' && !isSaspayWebhook && !sameOrigin(request)) return errorJson('Origine de requête refusée.', 403);
     const isAdmin = segments[0] === 'admin';

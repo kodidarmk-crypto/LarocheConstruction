@@ -615,14 +615,29 @@ async function handleSaspayWebhook(request: NextRequest) {
   const raw = await readRawLimited(request, 32_000);
   if (!raw.ok) return errorJson(raw.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Corps du webhook invalide.', raw.reason === 'too_large' ? 413 : 400);
   const rawBody = raw.body;
+  // Sondes de vérification d'URL sans aucune donnée (corps vide, texte "ping",
+  // JSON sans événement) : SasPay peut les utiliser pour tester l'endpoint.
+  // Elles ne traitent rien, donc on répond 200. Toute charge utile portant un
+  // événement transactionnel reste soumise à la signature ci-dessous.
+  const hasSignatureHeaders = Boolean(signature || timestamp);
+  const bodyIsEmptyOrPing = rawBody.trim() === '' || rawBody.trim().toLowerCase() === 'ping';
+  if (bodyIsEmptyOrPing && !hasSignatureHeaders) {
+    return json({ received: true, test: true }, 200);
+  }
   let payload: Record<string, unknown>;
   try { payload = JSON.parse(rawBody) as Record<string, unknown>; } catch { return errorJson('Payload JSON invalide.', 400); }
   const eventType = String(payload.event || '');
-  if (eventType === 'webhook.test' || eventHeader === 'webhook.test') {
+  const hasEventField = eventType !== '' || 'type' in payload || 'event_type' in payload;
+  if ((eventType === 'webhook.test' || eventHeader === 'webhook.test') && !hasSignatureHeaders) {
     // SasPay envoie cet événement pour valider l'URL à la création du webhook.
     // Il ne traite aucune donnée : on répond 200 même avant que le secret soit
     // configuré, sinon le dashboard déclare l'endpoint incorrect. Les vrais
-    // événements de paiement restent, eux, soumis à la signature ci-dessous.
+    // événements signés, eux, sont vérifiés puis traités ci-dessous.
+    return json({ received: true, test: true }, 200);
+  }
+  if (!hasEventField && !hasSignatureHeaders) {
+    // JSON de vérification sans événement ni signature (ex. {"ping":true}) :
+    // accusé de réception sans traitement.
     return json({ received: true, test: true }, 200);
   }
   const secret = process.env.SASPAY_WEBHOOK_SECRET;
@@ -631,7 +646,11 @@ async function handleSaspayWebhook(request: NextRequest) {
   if (eventType !== eventHeader) {
     return errorJson('Événement non accepté.', 400);
   }
-  if (!['transaction.success', 'transaction.failed', 'transaction.cancelled'].includes(eventType)) {
+  if (eventType === 'webhook.test') {
+    // Événement de test signé : accusé de réception après vérification.
+    return json({ received: true, test: true }, 200);
+  }
+  if (!eventType || !['transaction.success', 'transaction.failed', 'transaction.cancelled'].includes(eventType)) {
     // Événements signés mais non transactionnels (settlement.*, wallet_transfer.*) :
     // accusé de réception 200 pour éviter des retries inutiles, aucun traitement.
     return json({ received: true, matched: false }, 200);

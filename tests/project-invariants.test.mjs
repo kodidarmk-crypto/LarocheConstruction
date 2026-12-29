@@ -135,6 +135,7 @@ test('les mutations publiques exigent une origine same-origin sauf webhook sign�
   const route = await source('app/api/[...segments]/route.ts');
   assert.match(route, /method !== 'GET' && !isSaspayWebhook && !sameOrigin\(request\)/);
   assert.match(route, /segments\[0\] === 'webhooks' && segments\[1\] === 'saspay'/);
+  assert.match(route, /segments\[segments\.length - 1\] === ''/);
 });
 
 test('les sessions admin et les webhooks imposent des protections serveur', async () => {
@@ -153,6 +154,8 @@ test("le webhook SasPay accepte l'événement de test webhook.test après vérif
   assert.match(handlers, /eventType === 'webhook\.test'/);
   assert.match(handlers, /return json\(\{ received: true, test: true \}, 200\)/);
   assert.match(handlers, /Événements signés mais non transactionnels/);
+  assert.match(handlers, /Sondes de vérification d'URL sans aucune donnée/);
+  assert.match(handlers, /if \(!validSaspayWebhook\(rawBody, signature, timestamp, secret\)\) return errorJson\('Signature de webhook invalide\.', 401\)/);
 });
 
 test('les tables privées Supabase restent isolées par RLS et ne sont pas lisibles par anon', async () => {
