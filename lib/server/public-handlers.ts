@@ -609,19 +609,32 @@ function validSaspayWebhook(rawBody: string, signature: string, timestamp: strin
 }
 
 async function handleSaspayWebhook(request: NextRequest) {
-  const secret = process.env.SASPAY_WEBHOOK_SECRET;
-  if (!secret) return errorJson('Webhook non configuré.', 503);
   const signature = request.headers.get('x-webhook-signature') || '';
   const timestamp = request.headers.get('x-webhook-timestamp') || '';
   const eventHeader = request.headers.get('x-webhook-event') || '';
   const raw = await readRawLimited(request, 32_000);
   if (!raw.ok) return errorJson(raw.reason === 'too_large' ? 'Requête trop volumineuse.' : 'Corps du webhook invalide.', raw.reason === 'too_large' ? 413 : 400);
   const rawBody = raw.body;
-  if (!validSaspayWebhook(rawBody, signature, timestamp, secret)) return errorJson('Signature de webhook invalide.', 401);
   let payload: Record<string, unknown>;
   try { payload = JSON.parse(rawBody) as Record<string, unknown>; } catch { return errorJson('Payload JSON invalide.', 400); }
-  if (payload.event !== eventHeader || !['transaction.success', 'transaction.failed', 'transaction.cancelled'].includes(String(payload.event))) {
+  const eventType = String(payload.event || '');
+  if (eventType === 'webhook.test' || eventHeader === 'webhook.test') {
+    // SasPay envoie cet événement pour valider l'URL à la création du webhook.
+    // Il ne traite aucune donnée : on répond 200 même avant que le secret soit
+    // configuré, sinon le dashboard déclare l'endpoint incorrect. Les vrais
+    // événements de paiement restent, eux, soumis à la signature ci-dessous.
+    return json({ received: true, test: true }, 200);
+  }
+  const secret = process.env.SASPAY_WEBHOOK_SECRET;
+  if (!secret) return errorJson('Webhook non configuré.', 503);
+  if (!validSaspayWebhook(rawBody, signature, timestamp, secret)) return errorJson('Signature de webhook invalide.', 401);
+  if (eventType !== eventHeader) {
     return errorJson('Événement non accepté.', 400);
+  }
+  if (!['transaction.success', 'transaction.failed', 'transaction.cancelled'].includes(eventType)) {
+    // Événements signés mais non transactionnels (settlement.*, wallet_transfer.*) :
+    // accusé de réception 200 pour éviter des retries inutiles, aucun traitement.
+    return json({ received: true, matched: false }, 200);
   }
   const data = payload.data as Record<string, unknown> | undefined;
   const metadata = data?.metadata as Record<string, unknown> | undefined;

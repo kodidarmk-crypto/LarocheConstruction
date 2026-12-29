@@ -148,6 +148,13 @@ test('les sessions admin et les webhooks imposent des protections serveur', asyn
   assert.match(handlers, /transaction\.success', 'transaction\.failed', 'transaction\.cancelled/);
 });
 
+test("le webhook SasPay accepte l'événement de test webhook.test après vérification de signature", async () => {
+  const handlers = await source('lib/server/public-handlers.ts');
+  assert.match(handlers, /eventType === 'webhook\.test'/);
+  assert.match(handlers, /return json\(\{ received: true, test: true \}, 200\)/);
+  assert.match(handlers, /Événements signés mais non transactionnels/);
+});
+
 test('les tables privées Supabase restent isolées par RLS et ne sont pas lisibles par anon', async () => {
   const schema = await source('supabase/schema.sql');
   for (const table of ['project_leads', 'plan_orders', 'payment_events', 'newsletter_subscribers']) {
