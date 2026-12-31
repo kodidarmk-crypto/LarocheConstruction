@@ -5,7 +5,7 @@ import type { NextRequest } from 'next/server';
 import { getAdminSession, requireAdmin, consumeRateLimit, errorJson, json, readFormDataLimited, readJsonLimited, sameOrigin } from '@/lib/server/security';
 import { getSupabaseAdmin, getSupabasePublicKey } from '@/lib/server/supabase';
 import { listPublicVideos } from '@/lib/server/youtube';
-import { checkGmailConfiguration, checkSaspayConfiguration, checkTelegramConfiguration, escapeEmailHtml, gmailErrorMessage, isGmailTokenError, isPermanentGmailError, sendGmail } from '@/lib/server/integrations';
+import { checkEmailConfiguration, checkSaspayConfiguration, checkTelegramConfiguration, escapeEmailHtml, gmailErrorMessage, isGmailTokenError, isPermanentGmailError, sendEmail } from '@/lib/server/integrations';
 import { notifyIndexNow } from '@/lib/server/indexnow';
 
 const loginSchema = z.object({ email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()), password: z.string().min(1).max(256), pin: z.string().regex(/^\d{6}$/) }).strict();
@@ -192,7 +192,7 @@ async function processNewsletterCampaign(request: NextRequest) {
     unsubscribeUrl.hash = new URLSearchParams({ token }).toString();
     const unsubscribe = unsubscribeUrl.toString();
     try {
-      const result = await sendGmail({
+      const result = await sendEmail({
         to: String(subscriber.email),
         subject: campaign.subject,
         text: newsletterText(campaign, unsubscribe),
@@ -358,7 +358,7 @@ export async function handleAdminGet(request: NextRequest, segments: string[]) {
     const sandbox = base.includes('sandbox-api.saspay.me');
     const channelId = String(channel?.id || process.env.YOUTUBE_CHANNEL_ID || '');
     const [gmail, telegram, saspay, youtube] = await Promise.all([
-      checkGmailConfiguration(),
+      checkEmailConfiguration(),
       checkTelegramConfiguration(),
       checkSaspayConfiguration(),
       (async () => {
@@ -752,11 +752,11 @@ async function sendNewsletterTest(request: NextRequest) {
   const parsed = z.object({ email: z.string().email().max(254) }).strict().safeParse(body.data);
   if (!parsed.success) return errorJson('Adresse email invalide.', 400);
   try {
-    const result = await sendGmail({ to: parsed.data.email, subject: 'Test de configuration email — Laroche Construction', text: 'Ceci est un message de test initié par un administrateur Laroche Construction. Aucune campagne newsletter n’a été envoyée.' });
-    if (!result.sent) return errorJson('La configuration Gmail côté serveur est incomplète.', 503);
+    const result = await sendEmail({ to: parsed.data.email, subject: 'Test de configuration email — Laroche Construction', text: 'Ceci est un message de test initié par un administrateur Laroche Construction. Aucune campagne newsletter n’a été envoyée.' });
+    if (!result.sent) return errorJson('La configuration email côté serveur est incomplète.', 503);
     return json({ ok: true });
   } catch {
-    return errorJson('Le message de test n’a pas pu être envoyé. Vérifiez la configuration Gmail côté serveur.', 502);
+    return errorJson('Le message de test n’a pas pu être envoyé. Vérifiez la configuration email côté serveur.', 502);
   }
 }
 

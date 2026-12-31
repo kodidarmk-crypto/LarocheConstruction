@@ -142,7 +142,7 @@
         ['SasPay (paiements)', data.saspay],
         ['YouTube (flux vidéo)', data.youtube],
         ['Telegram Bot API', data.telegram],
-        ['Gmail API', data.gmail],
+        ['Email transactionnel (Brevo/Gmail)', data.gmail],
         ['Supabase / PostgreSQL', data.supabase],
         ['Domaine canonique public', data.seo?.siteUrl],
         ['Vérification Google Search Console', data.seo?.google],

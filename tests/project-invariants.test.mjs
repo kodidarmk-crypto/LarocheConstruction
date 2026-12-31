@@ -110,12 +110,14 @@ test('les variables secrètes de l’exemple n’ont aucune valeur réelle', asy
   for (const key of [
     'ADMIN_SESSION_SECRET', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
     'SASPAY_API_KEY', 'SASPAY_WEBHOOK_SECRET', 'PLAN_DOWNLOAD_SECRET',
-    'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GMAIL_CLIENT_ID',
+    'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'BREVO_API_KEY', 'GMAIL_CLIENT_ID',
     'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'GOOGLE_SITE_VERIFICATION',
     'BING_SITE_VERIFICATION', 'INDEXNOW_API_KEY',
   ]) {
     assert.match(env, new RegExp(`^${key}=$`, 'm'), `${key} doit rester vide dans .env.example`);
   }
+  assert.match(env, /^BREVO_SENDER_EMAIL=larocheconstruction19@gmail\.com$/m);
+  assert.match(env, /^BREVO_SENDER_NAME=Laroche Construction$/m);
 });
 
 test('le contenu des plans issu de Supabase est échappé avant rendu HTML', async () => {
@@ -452,10 +454,12 @@ test('les services connectés sont vérifiés par de vrais appels API côté ser
     source('JS/admin.js'),
   ]);
   assert.match(integrations, /checkGmailConfiguration/);
+  assert.match(integrations, /checkEmailConfiguration/);
+  assert.match(integrations, /api\.brevo\.com\/v3\/smtp\/email/);
   assert.match(integrations, /checkTelegramConfiguration/);
   assert.match(integrations, /checkSaspayConfiguration/);
   assert.match(integrations, /isGmailTokenError/);
-  assert.match(adminHandlers, /checkGmailConfiguration\(\)/);
+  assert.match(adminHandlers, /checkEmailConfiguration\(\)/);
   assert.match(adminJs, /service-badge/);
   assert.match(adminJs, /'Actif'/);
   assert.match(adminJs, /'Inactif'/);

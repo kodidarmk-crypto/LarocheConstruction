@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import { cleanText, consumeRateLimit, errorJson, json, readJsonLimited, readRawLimited } from '@/lib/server/security';
 import { getSupabaseAdmin } from '@/lib/server/supabase';
 import { listPublicVideos } from '@/lib/server/youtube';
-import { providerData, sendGmail, sendTelegramMessage, saspayRequest } from '@/lib/server/integrations';
+import { providerData, sendEmail, sendTelegramMessage, saspayRequest } from '@/lib/server/integrations';
 
 const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
 const phoneSchema = z.string().trim().min(7).max(24).regex(/^\+?[0-9().\s-]+$/).refine((value) => {
@@ -201,7 +201,7 @@ async function saveNewsletter(email: string, source: string) {
 async function sendNewsletterConfirmation(email: string, token: string) {
   const unsubscribeUrl = new URL('/page/newsletter-unsubscribe.html', siteBaseUrl());
   unsubscribeUrl.hash = new URLSearchParams({ token }).toString();
-  return sendGmail({
+  return sendEmail({
     to: email, subject: 'Votre inscription à la newsletter Laroche Construction',
     text: `Merci de vous être inscrit(e) à la newsletter de Laroche Construction.\n\nCliquez ici pour vous désinscrire de la newsletter Laroche Construction :\n${unsubscribeUrl.toString()}\n\nSur la page qui s’ouvre, saisissez l’adresse email utilisée pour l’inscription et confirmez votre choix. Si vous n’êtes pas à l’origine de cette inscription, vous pouvez utiliser ce même lien.`,
   });
@@ -299,7 +299,7 @@ async function submitProjectLead(request: NextRequest) {
   const emailTo = process.env.LEADS_NOTIFICATION_EMAIL;
   const notifications = await Promise.allSettled([
     sendTelegramMessage(message),
-    emailTo ? sendGmail({ to: emailTo, subject: 'Nouvelle demande de projet', text: message, replyTo: contact.email }) : Promise.resolve({ configured: false, sent: false }),
+    emailTo ? sendEmail({ to: emailTo, subject: 'Nouvelle demande de projet', text: message, replyTo: contact.email }) : Promise.resolve({ configured: false, sent: false }),
   ]);
   const telegramSent = notifications[0].status === 'fulfilled' && notifications[0].value.sent;
   const gmailSent = notifications[1].status === 'fulfilled' && notifications[1].value.sent;
@@ -471,7 +471,8 @@ async function createPlanOrder(request: NextRequest) {
 }
 
 async function deliverOrderEmail(order: { id: string; email: string; name: string; pdf_path: string | null; delivery_status: string }) {
-  if (!order.pdf_path || !process.env.GMAIL_CLIENT_ID || !process.env.GMAIL_CLIENT_SECRET || !process.env.GMAIL_REFRESH_TOKEN || !process.env.GMAIL_SENDER) return;
+  const emailConfigured = Boolean(process.env.BREVO_API_KEY || (process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN && process.env.GMAIL_SENDER));
+  if (!order.pdf_path || !emailConfigured) return;
   const download = await ensurePlanDownloadLink(order.id);
   if (!download || download.used) return;
   const db = getSupabaseAdmin();
@@ -481,7 +482,7 @@ async function deliverOrderEmail(order: { id: string; email: string; name: strin
     .select('id').maybeSingle();
   if (!claimed) return;
   try {
-    await sendGmail({
+    await sendEmail({
       to: order.email,
       subject: 'Votre plan Laroche Construction est prêt',
       text: `Bonjour ${cleanText(order.name, 160)},\n\nVotre paiement a été confirmé. Ouvrez ce lien personnel, puis cliquez sur « Télécharger le plan » :\n${download.url}\n\nLe lien n’expire pas tant qu’il n’a pas été utilisé. Le premier téléchargement le rendra inutilisable. Si le téléchargement échoue après le clic, contactez Laroche Construction à larocheconstruction19@gmail.com.\n\nMerci pour votre confiance.`,

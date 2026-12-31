@@ -41,7 +41,43 @@ export function escapeEmailHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => entities[char] || char);
 }
 
-export async function sendGmail(options: { to: string; subject: string; text: string; html?: string; replyTo?: string }) {
+export type EmailOptions = { to: string; subject: string; text: string; html?: string; replyTo?: string };
+
+function emailSender() {
+  return {
+    name: (process.env.BREVO_SENDER_NAME || 'Laroche Construction').replace(/[\r\n]/g, '').trim(),
+    email: (process.env.BREVO_SENDER_EMAIL || process.env.GMAIL_SENDER || '').replace(/[\r\n]/g, '').trim(),
+  };
+}
+
+export async function sendBrevo(options: EmailOptions) {
+  const apiKey = process.env.BREVO_API_KEY;
+  const sender = emailSender();
+  if (!apiKey || !sender.email) return { configured: false, sent: false };
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { accept: 'application/json', 'api-key': apiKey, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: options.to.replace(/[\r\n]/g, '').trim() }],
+      subject: options.subject.replace(/[\r\n]/g, ' ').trim(),
+      textContent: options.text,
+      ...(options.html ? { htmlContent: options.html } : {}),
+      ...(options.replyTo ? { replyTo: { email: options.replyTo.replace(/[\r\n]/g, '').trim() } } : {}),
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { message?: string; code?: string } | null;
+    const error = new Error(detail?.message || 'Brevo a refusé l’envoi du message.');
+    Object.assign(error, { status: response.status, code: detail?.code });
+    throw error;
+  }
+  return { configured: true, sent: true };
+}
+
+export async function sendGmail(options: EmailOptions) {
   const { GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, GMAIL_SENDER } = process.env;
   if (!GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN || !GMAIL_SENDER) {
     return { configured: false, sent: false };
@@ -86,6 +122,10 @@ export async function sendGmail(options: { to: string; subject: string; text: st
   return { configured: true, sent: true };
 }
 
+export async function sendEmail(options: EmailOptions) {
+  return process.env.BREVO_API_KEY ? sendBrevo(options) : sendGmail(options);
+}
+
 export function gmailErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error || 'Erreur Gmail inconnue.');
   return message.replace(/\s+/g, ' ').trim().slice(0, 500);
@@ -125,6 +165,26 @@ export async function checkGmailConfiguration(): Promise<ServiceCheck> {
     }
     return { configured: true, active: false, detail: 'Gmail ne répond pas ou refuse le jeton. Vérifiez la configuration serveur.' };
   }
+}
+
+export async function checkEmailConfiguration(): Promise<ServiceCheck> {
+  const apiKey = process.env.BREVO_API_KEY;
+  const sender = emailSender();
+  if (apiKey) {
+    if (!sender.email) return { configured: false, active: false, detail: 'Adresse expéditeur Brevo manquante côté serveur.' };
+    try {
+      const response = await fetch('https://api.brevo.com/v3/account', {
+        headers: { accept: 'application/json', 'api-key': apiKey },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (response.ok) return { configured: true, active: true, detail: 'API Brevo joignable, l’envoi est possible.' };
+      return { configured: true, active: false, detail: `Brevo a refusé la vérification (HTTP ${response.status}).` };
+    } catch {
+      return { configured: true, active: false, detail: 'Brevo est injoignable depuis le serveur.' };
+    }
+  }
+  return checkGmailConfiguration();
 }
 
 export async function checkTelegramConfiguration(): Promise<ServiceCheck> {
